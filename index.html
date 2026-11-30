@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<!-- ==========================================================
+     VORIX SCHACH – Schach im Vorix-Design
+     © 2026 Ibralox37 / VORIX – WE CREATE GAMES
+
+     Gebaut am 30.11.2026. Bots mit verschiedener Elo, eigene Elo-Zahl,
+     Analyse nach der Partie, 1 gegen 1 an einem Bildschirm, Vorix-Konto.
+
+     Dateien: index.html (diese Seite), engine.js (Regeln und Rechen-Kern),
+     figuren/ (12 Bilder), sw.js, manifest.json.
+     Schachfiguren: Colin M. L. Burnett („Cburnett"), Wikimedia Commons,
+     Lizenz CC BY-SA 3.0 (wahlweise auch GFDL, BSD, GPL).
+========================================================== -->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://ygdgqpedwdpbxlicviks.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<title>VORIX SCHACH – Bots, Elo und Analyse</title>
+<meta name="description" content="VORIX SCHACH: Schach kostenlos im Browser. Acht Bots von Anfänger bis Meister, eigene Elo-Zahl, Analyse nach jeder Partie und 1 gegen 1 an einem Bildschirm.">
+<link rel="canonical" href="https://ibralox37.github.io/vorix-schach/">
+<link rel="icon" type="image/svg+xml" href="figuren/wN.svg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#03070d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="VORIX SCHACH">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta property="og:site_name" content="VORIX – WE CREATE GAMES">
+<meta property="og:title" content="VORIX SCHACH – Bots, Elo und Analyse">
+<meta property="og:description" content="Acht Bots, eigene Elo-Zahl, Analyse nach jeder Partie und 1 gegen 1 an einem Bildschirm. Kostenlos im Browser.">
+<meta property="og:url" content="https://ibralox37.github.io/vorix-schach/">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<script type="application/ld+json">
+{ "@context": "https://schema.org", "@type": "WebApplication", "name": "VORIX SCHACH", "url": "https://ibralox37.github.io/vorix-schach/",
+  "applicationCategory": "GameApplication", "operatingSystem": "Any", "inLanguage": "de",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+  "publisher": { "@type": "Organization", "name": "VORIX – WE CREATE GAMES", "url": "https://ibralox37.github.io/" } }
+</script>
+<style>
+/* ============ Grund-Design „Vorix Blau" (wie VORIX HQ) ============ */
+:root {
+  --blau: #00aaff; --blau-tief: #0a5cff; --hell: #8fdcff; --dunkel: #03070d; --karte: #0a1424; --linie: rgba(120,190,255,.14);
+  --gruen: #2fcf78; --rot: #ff4d5e; --gold: #ffc83d;
+  --orbitron: "Orbitron", "Rajdhani", Arial, sans-serif; --rajdhani: "Rajdhani", "Segoe UI", Arial, sans-serif;
+  --weich: cubic-bezier(.16,1,.3,1);
+  --f-hell: #d5e6f7; --f-dunkel: #4a7fc4;
+}
+body[data-thema="klassik"] { --f-hell: #f0d9b5; --f-dunkel: #b58863; }
+body[data-thema="gruen"] { --f-hell: #ebecd0; --f-dunkel: #739552; }
+body[data-thema="nacht"] { --f-hell: #9fb2cc; --f-dunkel: #2b4470; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; }
+body { background: var(--dunkel); color: #fff; font-family: var(--rajdhani); font-size: 18px; line-height: 1.45; overflow-x: hidden; min-height: 100vh; }
+a { color: inherit; }
+button { font-family: inherit; color: inherit; }
+::selection { background: var(--blau); color: #000; }
+.versteckt { display: none !important; }
+#hintergrund { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+main, nav, footer { position: relative; z-index: 2; }
+
+/* ============ Lade-Bildschirm mit Türen ============ */
+#lader { position: fixed; inset: 0; z-index: 100; }
+#lader .tuer { position: absolute; left: 0; right: 0; height: 50.5%; background: #02050a; transition: transform .9s var(--weich); }
+#lader .tuer.oben { top: 0; } #lader .tuer.unten { bottom: 0; }
+#lader .lader-inhalt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; z-index: 2; transition: opacity .35s, transform .5s var(--weich); }
+.lader-wort { font-family: var(--orbitron); font-weight: 900; font-size: clamp(22px, 5.4vw, 42px); letter-spacing: .3em; padding-left: .3em; }
+.lader-wort span { color: var(--blau); text-shadow: 0 0 24px rgba(0,170,255,.8); }
+.lader-balken { width: min(320px, 70vw); height: 2px; background: rgba(255,255,255,.08); overflow: hidden; border-radius: 2px; }
+.lader-balken i { display: block; height: 100%; background: linear-gradient(90deg, var(--blau-tief), var(--blau), #fff); box-shadow: 0 0 12px var(--blau); transform-origin: left; animation: laden .7s var(--weich) forwards; }
+@keyframes laden { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+#lader.weg { pointer-events: none; }
+#lader.weg .lader-inhalt { opacity: 0; transform: scale(1.15); }
+#lader.weg .tuer.oben { transform: translateY(-101%); } #lader.weg .tuer.unten { transform: translateY(101%); }
+
+/* ============ Leiste oben ============ */
+nav { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: calc(10px + env(safe-area-inset-top)) clamp(14px, 4vw, 40px) 10px; background: rgba(3,7,13,.72); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4); border-bottom: 1px solid var(--linie); }
+.marke { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--orbitron); font-weight: 900; letter-spacing: .18em; font-size: 15px; white-space: nowrap; cursor: pointer; background: none; border: 0; }
+.marke img { width: 28px; height: 28px; filter: drop-shadow(0 0 6px rgba(0,170,255,.9)); }
+.marke b { color: var(--blau); }
+.navlinks { display: flex; gap: clamp(10px, 2.4vw, 30px); overflow-x: auto; scrollbar-width: none; }
+.navlinks::-webkit-scrollbar { display: none; }
+.navlinks button { background: none; border: 0; cursor: pointer; font-family: var(--orbitron); font-size: 11px; letter-spacing: .2em; opacity: .65; padding: 8px 0; white-space: nowrap; position: relative; transition: opacity .2s; }
+.navlinks button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 1px; background: var(--blau); box-shadow: 0 0 8px var(--blau); transform: scaleX(0); transition: transform .35s var(--weich); }
+.navlinks button:hover, .navlinks button.aktiv { opacity: 1; }
+.navlinks button.aktiv::after { transform: scaleX(1); }
+.nav-konto { font-family: var(--orbitron); font-size: 11px; letter-spacing: .14em; font-weight: 700; padding: 9px 14px; border-radius: 999px; border: 1px solid rgba(0,170,255,.55); background: rgba(0,170,255,.1); cursor: pointer; white-space: nowrap; max-width: 40vw; overflow: hidden; text-overflow: ellipsis; }
+.nav-konto:hover { background: rgba(0,170,255,.22); box-shadow: 0 0 18px rgba(0,170,255,.35); }
+/* Am Handy: die vier Punkte als Leiste unten, wie in einer App */
+@media (max-width: 640px) {
+  nav { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(3,7,13,.95); }
+  .navlinks { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; gap: 0; padding: 2px 6px calc(2px + env(safe-area-inset-bottom)); background: rgba(3,7,13,.96); border-top: 1px solid var(--linie); }
+  .navlinks button { flex: 1; padding: 15px 0 13px; font-size: 10px; letter-spacing: .12em; }
+  .navlinks button::after { bottom: auto; top: 0; left: 22%; right: 22%; height: 2px; }
+  body { padding-bottom: calc(50px + env(safe-area-inset-bottom)); }
+  #toast { bottom: calc(66px + env(safe-area-inset-bottom)); }
+}
+.pkt { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 7px; border: 1.5px solid #9fb2cc; vertical-align: -1px; }
+.pkt.w { background: #fff; } .pkt.s { background: #0b0f16; }
+
+/* ============ Allgemeine Bausteine ============ */
+.ansicht { padding: clamp(14px, 3vw, 34px) clamp(12px, 4vw, 40px) 60px; max-width: 1280px; margin: 0 auto; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 20px; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06);
+  font-family: var(--orbitron); font-size: 13px; font-weight: 700; letter-spacing: .1em; cursor: pointer; text-decoration: none; transition: transform .12s, filter .15s, box-shadow .2s, background .2s; }
+.btn:hover { background: rgba(255,255,255,.12); } .btn:active { transform: scale(.97); }
+.btn.haupt { border: 0; background: linear-gradient(135deg, var(--blau-tief), var(--blau)); box-shadow: 0 8px 30px rgba(0,120,255,.4), inset 0 1px 0 rgba(255,255,255,.25); }
+.btn.haupt:hover { filter: brightness(1.12); box-shadow: 0 10px 40px rgba(0,150,255,.6), inset 0 1px 0 rgba(255,255,255,.25); }
+.btn.klein { padding: 9px 12px; font-size: 11px; border-radius: 11px; }
+.btn.rot { border-color: rgba(255,77,94,.5); color: #ffb3bb; }
+.btn:disabled { opacity: .45; cursor: default; }
+.titel { font-family: var(--orbitron); font-weight: 900; letter-spacing: .14em; font-size: clamp(18px, 3vw, 26px); margin: 54px 0 6px; }
+.titel b { color: var(--blau); }
+.unter { opacity: .7; margin: 0 0 20px; max-width: 60ch; }
+.karte { background: linear-gradient(160deg, rgba(20,36,62,.85), rgba(10,20,36,.85)); border: 1px solid var(--linie); border-radius: 20px; padding: 18px; }
+
+/* ============ Startseite ============ */
+.held { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: clamp(20px, 4vw, 56px); align-items: center; padding-top: clamp(10px, 4vh, 50px); }
+.held-zeile { font-family: var(--orbitron); font-size: 11px; letter-spacing: .4em; color: var(--hell); opacity: .85; }
+.held h1 { font-family: var(--orbitron); font-weight: 900; font-size: clamp(44px, 9vw, 104px); line-height: .95; margin: 14px 0 10px; letter-spacing: .04em;
+  background: linear-gradient(180deg, #fff 30%, #8fdcff 70%, #00aaff); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 30px rgba(0,170,255,.35)); }
+.held h2 { font-family: var(--orbitron); font-weight: 700; font-size: clamp(14px, 2.2vw, 20px); letter-spacing: .2em; margin: 0 0 16px; color: var(--hell); }
+.held p { font-size: clamp(17px, 1.6vw, 20px); opacity: .8; max-width: 46ch; margin: 0 0 24px; }
+.held-knoepfe { display: flex; flex-wrap: wrap; gap: 12px; }
+.held-knoepfe .btn.haupt { padding: 17px 26px; font-size: 15px; }
+.demo { perspective: 1200px; }
+.demo-innen { transform: rotateX(18deg) rotateZ(-4deg); transform-style: preserve-3d; transition: transform .25s ease-out; max-width: 480px; margin: 0 auto; }
+.demo-text { text-align: center; margin-top: 22px; font-size: 14px; opacity: .6; letter-spacing: .06em; }
+.zahlen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 44px; }
+.zahl { text-align: center; padding: 18px 8px; }
+.zahl b { display: block; font-family: var(--orbitron); font-weight: 900; font-size: clamp(24px, 4vw, 40px); color: var(--blau); text-shadow: 0 0 22px rgba(0,170,255,.5); }
+.zahl span { font-size: 13px; letter-spacing: .14em; opacity: .65; text-transform: uppercase; }
+.bots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.bot { position: relative; display: flex; gap: 14px; align-items: center; text-align: left; cursor: pointer; padding: 14px; border-radius: 18px; border: 1px solid var(--linie); background: linear-gradient(160deg, rgba(20,36,62,.85), rgba(10,20,36,.85)); transition: transform .2s var(--weich), border-color .2s, box-shadow .2s; }
+.bot:hover, .bot.gewaehlt { transform: translateY(-3px); border-color: rgba(0,170,255,.7); box-shadow: 0 10px 34px rgba(0,120,255,.28); }
+.bot.gewaehlt { background: linear-gradient(160deg, rgba(0,90,200,.45), rgba(10,20,36,.9)); }
+.bot-bild { width: 54px; height: 54px; flex: none; border-radius: 50%; background: radial-gradient(circle at 30% 25%, #2c5aa0, #0b1a33); border: 1px solid rgba(143,220,255,.45); box-shadow: 0 0 18px rgba(0,170,255,.3); display: flex; align-items: center; justify-content: center; }
+.bot-bild img { width: 74%; height: 74%; }
+.bot-name { font-family: var(--orbitron); font-weight: 700; font-size: 14px; letter-spacing: .06em; }
+.bot-elo { font-family: var(--orbitron); font-size: 12px; color: var(--blau); letter-spacing: .1em; }
+.bot-text { font-size: 14px; opacity: .65; line-height: 1.25; }
+.bot .schild { position: absolute; top: -8px; right: 10px; font-family: var(--orbitron); font-size: 9px; letter-spacing: .12em; padding: 3px 8px; border-radius: 999px; background: linear-gradient(90deg, var(--blau-tief), var(--blau)); }
+.bot .haken { position: absolute; bottom: 8px; right: 10px; color: var(--gruen); font-size: 14px; }
+.drin { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.drin .karte h3 { font-family: var(--orbitron); font-size: 14px; letter-spacing: .1em; margin: 6px 0; }
+.drin .karte p { margin: 0; opacity: .7; font-size: 16px; }
+.drin .symbol { font-size: 26px; }
+details { border: 1px solid var(--linie); border-radius: 14px; padding: 12px 16px; margin-bottom: 10px; background: rgba(10,20,36,.6); }
+summary { cursor: pointer; font-weight: 700; }
+details p { margin: 8px 0 2px; opacity: .78; }
+footer { text-align: center; padding: 30px 16px calc(34px + env(safe-area-inset-bottom)); border-top: 1px solid var(--linie); font-size: 14px; opacity: .8; }
+.mehr-vorix { display: inline-block; margin-bottom: 12px; padding: 12px 20px; border-radius: 14px; text-decoration: none; font-family: var(--orbitron); font-size: 12px; font-weight: 700; letter-spacing: .1em; border: 1px solid rgba(0,170,255,.5); background: rgba(0,170,255,.1); }
+.mehr-vorix:hover { background: rgba(0,170,255,.22); }
+footer small { display: block; opacity: .6; margin-top: 6px; }
+@media (max-width: 860px) { .held { grid-template-columns: 1fr; } .zahlen { grid-template-columns: repeat(2, 1fr); } .demo-innen { max-width: 340px; } }
+
+/* ============ Brett ============ */
+.brett { position: relative; width: 100%; aspect-ratio: 1; border-radius: 10px; overflow: hidden; user-select: none; -webkit-user-select: none;
+  box-shadow: 0 0 0 1px rgba(143,220,255,.3), 0 20px 60px rgba(0,0,0,.6), 0 0 70px rgba(0,170,255,.2); }
+#brett { touch-action: none; cursor: pointer; }
+.felder { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); }
+.feld { position: relative; }
+.feld.h { background: var(--f-hell); } .feld.d { background: var(--f-dunkel); }
+.feld i { position: absolute; font-style: normal; font-size: clamp(8px, 1.5vmin, 12px); font-weight: 700; line-height: 1; pointer-events: none; }
+.feld.h i { color: var(--f-dunkel); } .feld.d i { color: var(--f-hell); }
+.feld i.kz { left: 3px; top: 3px; } .feld i.kb { right: 3px; bottom: 2px; }
+.feld.letzt::before, .feld.wahl::before, .feld.schach::before { content: ""; position: absolute; inset: 0; }
+.feld.letzt::before { background: rgba(255,214,60,.5); }
+.feld.wahl::before { background: rgba(0,170,255,.55); }
+.feld.schach::before { background: radial-gradient(circle, rgba(255,30,30,.95) 0%, rgba(255,30,30,.55) 45%, transparent 78%); }
+.feld.ziel::after { content: ""; position: absolute; left: 35%; top: 35%; width: 30%; height: 30%; border-radius: 50%; background: rgba(3,7,13,.3); }
+.feld.ziel.schlag::after { left: 5%; top: 5%; width: 90%; height: 90%; background: none; border: clamp(3px, .7vmin, 6px) solid rgba(3,7,13,.3); box-sizing: border-box; }
+.figuren { position: absolute; inset: 0; pointer-events: none; }
+.fig { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; background-size: 100% 100%; background-repeat: no-repeat; transition: transform .22s var(--weich); will-change: transform; z-index: 2; }
+.fig.zieh { transition: none; z-index: 6; filter: drop-shadow(0 8px 10px rgba(0,0,0,.45)); }
+.f-wK { background-image: url(figuren/wK.svg); } .f-wQ { background-image: url(figuren/wQ.svg); } .f-wR { background-image: url(figuren/wR.svg); }
+.f-wB { background-image: url(figuren/wB.svg); } .f-wN { background-image: url(figuren/wN.svg); } .f-wP { background-image: url(figuren/wP.svg); }
+.f-bK { background-image: url(figuren/bK.svg); } .f-bQ { background-image: url(figuren/bQ.svg); } .f-bR { background-image: url(figuren/bR.svg); }
+.f-bB { background-image: url(figuren/bB.svg); } .f-bN { background-image: url(figuren/bN.svg); } .f-bP { background-image: url(figuren/bP.svg); }
+.pfeile { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+.note { position: absolute; left: 0; top: 0; width: 12.5%; height: 12.5%; z-index: 5; pointer-events: none; }
+.note b { position: absolute; right: -6%; top: -6%; width: 42%; height: 42%; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--orbitron); font-size: clamp(8px, 1.7vmin, 14px); font-weight: 900; color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+
+/* ============ Spiel-Ansicht ============ */
+.spiel { display: grid; grid-template-columns: minmax(0, 1fr) 350px; gap: 22px; align-items: start; }
+.brett-seite { width: 100%; max-width: min(100%, calc(100vh - 210px)); margin: 0 auto; min-width: 0; }
+.brett-zeile { display: flex; gap: 8px; }
+.brett-zeile .brett { flex: 1; min-width: 0; }
+.balken { width: 20px; flex: none; border-radius: 6px; overflow: hidden; background: #1b1f27; position: relative; border: 1px solid var(--linie); }
+.balken i { position: absolute; left: 0; right: 0; bottom: 0; height: 50%; background: #f2f6fb; transition: height .5s var(--weich); }
+.balken.oben i { bottom: auto; top: 0; }
+.balken span { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font-size: 10px; font-weight: 700; color: #111; z-index: 2; font-family: var(--rajdhani); }
+.balken span.s { bottom: auto; top: 3px; color: #eee; }
+.spieler { display: flex; align-items: center; gap: 10px; padding: 8px 2px; min-height: 52px; }
+.sp-bild { width: 36px; height: 36px; border-radius: 50%; flex: none; background: radial-gradient(circle at 30% 25%, #2c5aa0, #0b1a33); border: 1px solid rgba(143,220,255,.4); display: flex; align-items: center; justify-content: center; font-family: var(--orbitron); font-weight: 900; font-size: 14px; }
+.sp-bild img { width: 76%; height: 76%; }
+.sp-info { flex: 1; min-width: 0; }
+.sp-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; }
+.sp-name small { font-family: var(--orbitron); font-size: 11px; color: var(--hell); opacity: .85; margin-left: 6px; font-weight: 500; }
+.sp-geschl { height: 18px; display: flex; align-items: center; font-size: 13px; opacity: .85; }
+.sp-geschl img { width: 17px; height: 17px; margin-right: -5px; filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff); }
+.sp-geschl span { margin-left: 10px; font-weight: 700; }
+.uhr { font-family: var(--orbitron); font-weight: 700; font-size: 18px; padding: 6px 12px; border-radius: 10px; background: rgba(255,255,255,.07); border: 1px solid var(--linie); min-width: 84px; text-align: center; }
+.uhr.laeuft { background: #f2f6fb; color: #06101f; box-shadow: 0 0 18px rgba(143,220,255,.5); }
+.uhr.knapp { background: var(--rot); color: #fff; }
+.spieler.dran .sp-bild { box-shadow: 0 0 0 2px var(--blau), 0 0 16px rgba(0,170,255,.7); }
+.tafel { display: flex; flex-direction: column; gap: 10px; background: linear-gradient(160deg, rgba(20,36,62,.9), rgba(8,16,30,.92)); border: 1px solid var(--linie); border-radius: 20px; padding: 14px; min-height: 420px; max-height: calc(100vh - 110px); position: sticky; top: 76px; }
+.status { font-family: var(--orbitron); font-weight: 700; font-size: 14px; letter-spacing: .08em; }
+.status small { display: block; font-family: var(--rajdhani); font-weight: 600; font-size: 14px; letter-spacing: 0; opacity: .7; margin-top: 2px; }
+.eroeffnung { font-size: 14px; color: var(--hell); min-height: 20px; }
+.hinweis { font-size: 14px; padding: 8px 10px; border-radius: 10px; background: rgba(255,200,61,.1); border: 1px solid rgba(255,200,61,.35); color: #ffe19a; }
+.genau { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.genau div { text-align: center; padding: 8px 4px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid var(--linie); }
+.genau b { display: block; font-family: var(--orbitron); font-size: 20px; }
+.genau span { font-size: 12px; opacity: .65; letter-spacing: .08em; text-transform: uppercase; }
+#graph { width: 100%; height: 84px; display: block; border-radius: 10px; cursor: pointer; background: #10151d; }
+.fortschritt { height: 6px; border-radius: 4px; background: rgba(255,255,255,.08); overflow: hidden; }
+.fortschritt i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--blau-tief), var(--blau)); transition: width .2s; }
+.coach { font-size: 15px; padding: 9px 11px; border-radius: 12px; background: rgba(255,255,255,.05); border-left: 4px solid var(--blau); min-height: 40px; }
+.coach b { font-weight: 700; }
+.zaehler { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+.zaehler span { padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.06); white-space: nowrap; }
+.zaehler span i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+.zugliste { flex: 1; min-height: 110px; overflow-y: auto; display: grid; grid-template-columns: 34px 1fr 1fr; align-content: start; gap: 2px 4px; font-size: 16px; font-weight: 600; padding-right: 2px; }
+.zugliste .nr { opacity: .45; text-align: right; padding: 3px 4px 3px 0; font-size: 14px; }
+.zugliste button { text-align: left; background: none; border: 0; border-radius: 7px; padding: 3px 7px; cursor: pointer; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 5px; }
+.zugliste button:hover { background: rgba(255,255,255,.08); }
+.zugliste button.jetzt { background: rgba(0,170,255,.3); box-shadow: inset 0 0 0 1px rgba(0,170,255,.6); }
+.zugliste button i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.navi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.navi button { padding: 9px 0; border-radius: 10px; border: 1px solid var(--linie); background: rgba(255,255,255,.05); cursor: pointer; font-size: 15px; }
+.navi button:hover { background: rgba(255,255,255,.12); }
+.knopfreihe { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+@media (max-width: 980px) {
+  .spiel { grid-template-columns: 1fr; }
+  .brett-seite { max-width: min(100%, calc(100vh - 190px)); }
+  .tafel { position: static; max-height: none; min-height: 0; }
+  .zugliste { max-height: 190px; }
+}
+
+/* ============ Profil ============ */
+.profil { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.profil h3 { font-family: var(--orbitron); font-size: 13px; letter-spacing: .14em; margin: 0 0 12px; color: var(--hell); }
+.elo-gross { font-family: var(--orbitron); font-weight: 900; font-size: 58px; line-height: 1; color: var(--blau); text-shadow: 0 0 30px rgba(0,170,255,.5); }
+#elo-graph { width: 100%; height: 130px; display: block; margin-top: 12px; }
+.werte { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
+.werte div { padding: 10px 4px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.werte b { display: block; font-family: var(--orbitron); font-size: 20px; }
+.werte span { font-size: 12px; opacity: .65; text-transform: uppercase; letter-spacing: .08em; }
+.abz { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.abz div { padding: 10px 8px; border-radius: 12px; text-align: center; background: rgba(255,255,255,.04); border: 1px solid var(--linie); font-size: 13px; line-height: 1.2; opacity: .4; }
+.abz div.da { opacity: 1; border-color: rgba(255,200,61,.6); background: rgba(255,200,61,.08); }
+.abz div b { display: block; font-size: 24px; }
+.liste { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; }
+.liste .zeile { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,255,255,.05); font-size: 15px; }
+.liste .zeile span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.liste .zeile b.g { color: var(--gruen); } .liste .zeile b.v { color: var(--rot); } .liste .zeile b.r { color: var(--gold); }
+.farben { display: flex; gap: 10px; }
+.farben button { width: 46px; height: 46px; border-radius: 12px; border: 2px solid transparent; cursor: pointer; padding: 0; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; }
+.farben button.an { border-color: #fff; box-shadow: 0 0 16px rgba(0,170,255,.7); }
+.farben button i { display: block; }
+.schalter { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; cursor: pointer; }
+.schalter input { width: 20px; height: 20px; accent-color: var(--blau); }
+
+/* ============ Fenster ============ */
+.ebene { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(2,5,10,.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); overflow-y: auto; }
+.panel { width: min(100%, 460px); max-height: calc(100vh - 32px); overflow-y: auto; padding: 24px 22px 20px; border-radius: 22px; border: 1px solid rgba(143,220,255,.2); background: linear-gradient(160deg, #14233d, #0a1424); box-shadow: 0 28px 80px rgba(0,0,0,.7), 0 0 50px rgba(0,136,255,.18); animation: rein .3s var(--weich); }
+.panel.breit { width: min(100%, 820px); }
+@keyframes rein { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+.panel h2 { font-family: var(--orbitron); font-weight: 900; font-size: 20px; letter-spacing: .12em; margin: 0 0 6px; text-align: center; }
+.panel .info { text-align: center; opacity: .75; margin-bottom: 14px; }
+.knoepfe { display: flex; flex-direction: column; gap: 9px; margin-top: 14px; }
+.feld-label { display: block; font-family: var(--orbitron); font-size: 10px; letter-spacing: .2em; opacity: .7; margin: 12px 0 5px; }
+.eingabe { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(143,220,255,.25); background: rgba(3,7,13,.6); color: #fff; font: 600 17px var(--rajdhani); outline: none; }
+.eingabe:focus { border-color: var(--blau); box-shadow: 0 0 0 3px rgba(0,170,255,.2); }
+textarea.eingabe { min-height: 130px; resize: vertical; font-size: 15px; }
+.fehler-text { color: #ff9aa5; min-height: 22px; margin-top: 8px; text-align: center; font-size: 15px; }
+.konto-name { font-family: var(--orbitron); font-weight: 900; font-size: 24px; text-align: center; color: var(--blau); margin: 8px 0; word-break: break-all; }
+.klein-text { font-size: 14px; opacity: .6; text-align: center; margin-top: 12px; }
+.link-knopf { background: none; border: 0; color: var(--hell); text-decoration: underline; cursor: pointer; font: inherit; padding: 0; }
+#konto:not(.start) .start-nur, #konto.start .menue-nur { display: none; }
+.wahl-reihe { display: flex; flex-wrap: wrap; gap: 8px; }
+.wahl-reihe button { flex: 1; min-width: 80px; padding: 11px 8px; border-radius: 12px; border: 1px solid var(--linie); background: rgba(255,255,255,.05); cursor: pointer; font-weight: 700; font-size: 15px; }
+.wahl-reihe button.an { border-color: var(--blau); background: rgba(0,170,255,.22); box-shadow: 0 0 14px rgba(0,170,255,.3); }
+.ende-zeichen { font-size: 54px; text-align: center; line-height: 1.1; }
+.elo-plus { text-align: center; font-family: var(--orbitron); font-size: 18px; margin: 10px 0 2px; }
+.elo-plus b.p { color: var(--gruen); } .elo-plus b.m { color: var(--rot); }
+.umw { display: flex; gap: 10px; justify-content: center; }
+.umw button { width: 68px; height: 68px; border-radius: 16px; border: 1px solid var(--linie); background: var(--f-hell); cursor: pointer; padding: 6px; }
+.umw button:hover { box-shadow: 0 0 0 3px var(--blau); }
+.umw img { width: 100%; height: 100%; }
+#toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 90; background: #14233d; border: 1px solid var(--blau); border-radius: 14px; padding: 11px 18px; font-weight: 700; box-shadow: 0 8px 30px rgba(0,0,0,.5); max-width: 90vw; text-align: center; }
+#konfetti { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 80; pointer-events: none; }
+#pruef { display: none; }
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }
+</style>
+</head>
+<body>
+<canvas id="hintergrund"></canvas>
+<canvas id="konfetti"></canvas>
+
+<div id="lader">
+  <div class="tuer oben"></div><div class="tuer unten"></div>
+  <div class="lader-inhalt"><div class="lader-wort">VORIX <span>SCHACH</span></div><div class="lader-balken"><i></i></div></div>
+</div>
+
+<nav>
+  <button class="marke" id="n-marke"><img src="figuren/wN.svg" alt=""><span>VORIX <b>SCHACH</b></span></button>
+  <div class="navlinks">
+    <button data-ziel="start">START</button><button data-ziel="spielen">SPIELEN</button><button data-ziel="analyse">ANALYSE</button><button data-ziel="profil">PROFIL</button>
+  </div>
+  <button class="nav-konto" id="konto-knopf">ANMELDEN</button>
+</nav>
+
+<main>
+<!-- ================= Startseite ================= -->
+<section id="a-start" class="ansicht">
+  <div class="held">
+    <div>
+      <div class="held-zeile">VORIX · WE CREATE GAMES</div>
+      <h1>SCHACH</h1>
+      <h2>SPIELEN. LERNEN. BESSER WERDEN.</h2>
+      <p>Acht Bots von Anfänger bis Meister, deine eigene Elo-Zahl, Analyse nach jeder Partie und 1 gegen 1 an einem Bildschirm. Kostenlos im Browser.</p>
+      <div class="held-knoepfe">
+        <button class="btn haupt" id="h-bot">▶ GEGEN BOT</button>
+        <button class="btn" id="h-1v1">👥 1 GEGEN 1</button>
+        <button class="btn" id="h-ana">📊 ANALYSE</button>
+        <button class="btn versteckt" id="h-weiter">⏯ PARTIE FORTSETZEN</button>
+      </div>
+    </div>
+    <div class="demo" id="demo">
+      <div class="demo-innen" id="demo-innen"><div class="brett" id="demo-brett"></div></div>
+      <div class="demo-text">Es läuft: Morphys Opernpartie von 1858 · <span id="demo-zug"></span></div>
+    </div>
+  </div>
+
+  <div class="zahlen">
+    <div class="karte zahl"><b id="z-elo">–</b><span>Deine Elo</span></div>
+    <div class="karte zahl"><b id="z-spiele">0</b><span>Partien</span></div>
+    <div class="karte zahl"><b id="z-siege">0</b><span>Siege</span></div>
+    <div class="karte zahl"><b id="z-serie">0</b><span>Beste Serie</span></div>
+  </div>
+
+  <h2 class="titel">ACHT <b>GEGNER</b></h2>
+  <p class="unter">Such dir einen Bot aus. Gewinnst du, steigt deine Elo. Je stärker der Gegner, desto mehr Punkte gibt es.</p>
+  <div class="bots" id="start-bots"></div>
+
+  <h2 class="titel">DAS STECKT <b>DRIN</b></h2>
+  <div class="drin">
+    <div class="karte"><div class="symbol">📈</div><h3>EIGENE ELO-ZAHL</h3><p>Nach jeder gewerteten Partie rechnet VORIX SCHACH deine Zahl neu aus, wie im echten Schach.</p></div>
+    <div class="karte"><div class="symbol">📊</div><h3>ANALYSE</h3><p>Zug für Zug: bester Zug, Fehler, Patzer, Genauigkeit in Prozent und eine Kurve der ganzen Partie.</p></div>
+    <div class="karte"><div class="symbol">👥</div><h3>1 GEGEN 1</h3><p>Zu zweit an einem Gerät, mit Schachuhr. Das Brett kann sich nach jedem Zug drehen. Dazu eine Freunde-Rangliste.</p></div>
+    <div class="karte"><div class="symbol">📖</div><h3>ERÖFFNUNGEN</h3><p>Die Seite erkennt rund 60 Eröffnungen und Varianten und zeigt dir den Namen, zum Beispiel „Italienische Partie“.</p></div>
+    <div class="karte"><div class="symbol">📤</div><h3>TEILEN</h3><p>Schick eine Partie als Link an Freunde, per Mail oder Messenger. Oder speichere sie als PGN-Datei.</p></div>
+    <div class="karte"><div class="symbol">💡</div><h3>TIPP UND ZURÜCK</h3><p>Du kommst nicht weiter? Hol dir einen Tipp oder nimm einen Zug zurück. Die Partie zählt dann nicht für die Elo.</p></div>
+  </div>
+
+  <h2 class="titel">INFOS</h2>
+  <details><summary>Was ist Elo?</summary><p>Elo ist eine Zahl, die zeigt, wie stark jemand Schach spielt. Gewinnst du gegen einen Stärkeren, bekommst du viele Punkte. Verlierst du gegen einen Schwächeren, verlierst du viele.</p></details>
+  <details><summary>Wie stark sind die Bots wirklich?</summary><p>Die Elo-Zahlen der Bots sind geschätzt, nicht gemessen. Sie zeigen die Reihenfolge: Jeder Bot ist stärker als der davor. Deine Zahl hier gilt deshalb nur für VORIX SCHACH und ist nicht dieselbe wie in einem Schachverein.</p></details>
+  <details><summary>Wann zählt eine Partie für die Elo?</summary><p>Nur Partien gegen Bots, ohne Tipp und ohne Zurücknehmen. Wer aufgibt, verliert.</p></details>
+  <details><summary>Was wird gespeichert?</summary><p>Deine Elo, deine Partien und deine Einstellungen bleiben nur auf diesem Gerät im Browser. Es geht nichts davon an einen Server.</p></details>
+  <details><summary>Wozu das Vorix-Konto?</summary><p>Mit deinem Konto von Timer Challenge kannst du dich anmelden, dann steht dein Name am Brett. Neue Konten erstellst du in Timer Challenge. Du kannst auch als Gast spielen.</p></details>
+</section>
+
+<!-- ================= Spiel und Analyse ================= -->
+<section id="a-spiel" class="ansicht versteckt">
+  <div class="spiel">
+    <div class="brett-seite">
+      <div class="spieler" id="sp-oben"><div class="sp-bild"></div><div class="sp-info"><div class="sp-name"></div><div class="sp-geschl"></div></div><div class="uhr"></div></div>
+      <div class="brett-zeile">
+        <div class="balken versteckt" id="balken"><i></i><span></span></div>
+        <div class="brett" id="brett"></div>
+      </div>
+      <div class="spieler" id="sp-unten"><div class="sp-bild"></div><div class="sp-info"><div class="sp-name"></div><div class="sp-geschl"></div></div><div class="uhr"></div></div>
+    </div>
+    <aside class="tafel">
+      <div class="status" id="status"></div>
+      <div class="eroeffnung" id="eroeffnung"></div>
+      <div class="hinweis versteckt" id="hinweis"></div>
+      <div id="ana-block" class="versteckt">
+        <div class="fortschritt" id="ana-fort"><i></i></div>
+        <div class="genau" id="ana-genau"></div>
+        <canvas id="graph" width="640" height="168"></canvas>
+        <div class="zaehler" id="ana-zaehler"></div>
+        <div class="coach" id="coach"></div>
+      </div>
+      <div class="zugliste" id="zugliste"></div>
+      <div class="navi"><button id="nv-anfang" title="Anfang">⏮</button><button id="nv-zurueck" title="Zurück">◀</button><button id="nv-vor" title="Vor">▶</button><button id="nv-ende" title="Ende">⏭</button></div>
+      <div class="knopfreihe" id="spiel-knoepfe"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ================= Profil ================= -->
+<section id="a-profil" class="ansicht versteckt">
+  <h2 class="titel" style="margin-top:8px">DEIN <b>PROFIL</b></h2>
+  <div class="profil">
+    <div class="karte"><h3>ELO</h3><div class="elo-gross" id="p-elo">–</div><div class="klein-text" style="text-align:left" id="p-elo-text"></div><canvas id="elo-graph" width="700" height="260"></canvas></div>
+    <div class="karte"><h3>ZAHLEN</h3><div class="werte" id="p-werte"></div><h3 style="margin-top:18px">BESIEGTE BOTS</h3><div class="wahl-reihe" id="p-bots"></div></div>
+    <div class="karte"><h3>ABZEICHEN</h3><div class="abz" id="p-abz"></div></div>
+    <div class="karte"><h3>LETZTE PARTIEN</h3><div class="liste" id="p-partien"></div></div>
+    <div class="karte"><h3>FREUNDE-RANGLISTE (1 GEGEN 1)</h3><div class="liste" id="p-freunde"></div></div>
+    <div class="karte"><h3>EINSTELLUNGEN</h3>
+      <div class="feld-label" style="margin-top:0">BRETT-FARBE</div><div class="farben" id="p-farben"></div>
+      <label class="schalter"><span>Töne</span><input type="checkbox" id="e-ton"></label>
+      <label class="schalter"><span>Mögliche Züge als Punkte zeigen</span><input type="checkbox" id="e-hilfen"></label>
+      <div class="knoepfe"><button class="btn klein rot" id="e-loeschen">PROFIL ZURÜCKSETZEN</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <a class="mehr-vorix" href="https://ibralox37.github.io/" target="_blank" rel="noopener">🎮 Mehr VORIX-Spiele ↗</a>
+  <div>© 2026 Ibralox37 / VORIX – WE CREATE GAMES</div>
+  <small>Schachfiguren: Colin M. L. Burnett (Wikimedia Commons), Lizenz CC BY-SA 3.0</small>
+</footer>
+
+<!-- ================= Fenster ================= -->
+<div id="konto" class="ebene versteckt"><div class="panel">
+  <form id="konto-aus" autocomplete="on">
+    <h2 id="k-titel">VORIX-KONTO</h2>
+    <div class="info" id="k-text"></div>
+    <label class="feld-label" for="k-name">BENUTZERNAME</label>
+    <input class="eingabe" id="k-name" name="username" maxlength="20" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label class="feld-label" for="k-passwort">PASSWORT</label>
+    <input class="eingabe" id="k-passwort" name="password" type="password" maxlength="72" autocomplete="current-password">
+    <div class="fehler-text" id="k-fehler"></div>
+    <div class="knoepfe">
+      <button type="submit" class="btn haupt" id="k-anmelden">ANMELDEN</button>
+      <button type="button" class="btn start-nur" id="k-neu">✨ NEUES KONTO ERSTELLEN</button>
+      <button type="button" class="btn start-nur" id="k-gast">👤 ALS GAST SPIELEN</button>
+      <button type="button" class="btn menue-nur" id="k-konto-zu">ZURÜCK</button>
+    </div>
+    <div class="klein-text menue-nur">Noch kein Konto? <button type="button" class="link-knopf" id="k-timer">In Timer Challenge erstellen</button></div>
+    <div class="klein-text start-nur">Als Gast bleibt alles nur auf diesem Gerät. Neue Konten erstellst du in Timer Challenge.</div>
+  </form>
+  <div id="konto-an" class="versteckt">
+    <h2>👤 VORIX-KONTO</h2>
+    <div class="konto-name" id="k-angemeldet"></div>
+    <div class="info">Du bist angemeldet. Deine Elo und deine Partien bleiben auf diesem Gerät.</div>
+    <div class="knoepfe"><button class="btn haupt" id="k-konto-fertig">FERTIG</button><button class="btn" id="k-abmelden">ABMELDEN</button></div>
+    <div class="klein-text">Abmelden gilt nur hier. In Timer Challenge bleibst du angemeldet.</div>
+  </div>
+</div></div>
+
+<div id="d-stufe" class="ebene versteckt"><div class="panel">
+  <h2>WIE GUT SPIELST DU?</h2>
+  <div class="info">Damit startet deine Elo an der richtigen Stelle. Sie passt sich danach von selbst an.</div>
+  <div class="knoepfe">
+    <button class="btn" data-elo="400">🌱 Ich lerne gerade die Regeln · 400</button>
+    <button class="btn" data-elo="800">♟ Ich spiele manchmal · 800</button>
+    <button class="btn" data-elo="1200">♞ Ich spiele oft · 1200</button>
+    <button class="btn" data-elo="1600">♛ Ich spiele im Verein · 1600</button>
+  </div>
+</div></div>
+
+<div id="d-bot" class="ebene versteckt"><div class="panel breit">
+  <h2>GEGEN BOT</h2>
+  <div class="bots" id="d-bots" style="margin-top:14px"></div>
+  <div class="feld-label">DEINE FARBE</div>
+  <div class="wahl-reihe" id="d-farbe"><button data-w="w">⚪ Weiß</button><button data-w="z" class="an">🎲 Zufall</button><button data-w="s">⚫ Schwarz</button></div>
+  <div class="feld-label">BEDENKZEIT</div>
+  <div class="wahl-reihe" id="d-zeit"><button data-w="0" class="an">Ohne Uhr</button><button data-w="3">3 min</button><button data-w="5">5 min</button><button data-w="10">10 min</button><button data-w="15+10">15 | 10</button></div>
+  <div class="knoepfe"><button class="btn haupt" id="d-bot-los">▶ PARTIE STARTEN</button><button class="btn" data-zu="d-bot">ZURÜCK</button></div>
+</div></div>
+
+<div id="d-1v1" class="ebene versteckt"><div class="panel">
+  <h2>1 GEGEN 1</h2>
+  <div class="info">Zwei Spieler an einem Gerät.</div>
+  <label class="feld-label" for="l-weiss">⚪ WEISS</label><input class="eingabe" id="l-weiss" maxlength="16" list="l-namen" placeholder="Name">
+  <label class="feld-label" for="l-schwarz">⚫ SCHWARZ</label><input class="eingabe" id="l-schwarz" maxlength="16" list="l-namen" placeholder="Name">
+  <datalist id="l-namen"></datalist>
+  <div class="feld-label">BEDENKZEIT</div>
+  <div class="wahl-reihe" id="l-zeit"><button data-w="0" class="an">Ohne Uhr</button><button data-w="3">3 min</button><button data-w="5">5 min</button><button data-w="10">10 min</button></div>
+  <label class="schalter" style="margin-top:8px"><span>Brett nach jedem Zug drehen</span><input type="checkbox" id="l-drehen"></label>
+  <label class="schalter"><span>Für die Freunde-Rangliste werten</span><input type="checkbox" id="l-werten" checked></label>
+  <div class="knoepfe"><button class="btn haupt" id="l-los">▶ PARTIE STARTEN</button><button class="btn" data-zu="d-1v1">ZURÜCK</button></div>
+</div></div>
+
+<div id="d-ana" class="ebene versteckt"><div class="panel">
+  <h2>ANALYSE</h2>
+  <div class="info">Such eine deiner Partien aus oder füge eine Partie (PGN) oder Stellung (FEN) ein.</div>
+  <div class="liste" id="a-partien"></div>
+  <label class="feld-label" for="a-text">PGN ODER FEN EINFÜGEN</label>
+  <textarea class="eingabe" id="a-text" spellcheck="false" placeholder="1. e4 e5 2. Nf3 Nc6 …"></textarea>
+  <div class="fehler-text" id="a-fehler"></div>
+  <div class="knoepfe"><button class="btn haupt" id="a-los">📊 ANALYSIEREN</button><button class="btn" data-zu="d-ana">ZURÜCK</button></div>
+</div></div>
+
+<div id="d-umw" class="ebene versteckt"><div class="panel"><h2>UMWANDLUNG</h2><div class="info">Welche Figur soll es werden?</div><div class="umw" id="umw"></div></div></div>
+
+<div id="d-ende" class="ebene versteckt"><div class="panel">
+  <div class="ende-zeichen" id="en-zeichen"></div>
+  <h2 id="en-titel"></h2>
+  <div class="info" id="en-text"></div>
+  <div class="elo-plus" id="en-elo"></div>
+  <div class="klein-text" id="en-abz" style="color:#ffe19a;opacity:1"></div>
+  <div class="knoepfe">
+    <button class="btn haupt" id="en-ana">📊 PARTIE ANALYSIEREN</button>
+    <button class="btn" id="en-neu">🔁 NOCH EINE PARTIE</button>
+    <button class="btn" id="en-teilen">📤 TEILEN</button>
+    <button class="btn" data-zu="d-ende">BRETT ANSEHEN</button>
+  </div>
+  <div class="klein-text"><a class="link-knopf" href="https://ibralox37.github.io/" target="_blank" rel="noopener">🎮 Mehr VORIX-Spiele ↗</a></div>
+</div></div>
+
+<div id="d-teilen" class="ebene versteckt"><div class="panel">
+  <h2>PARTIE TEILEN</h2>
+  <div class="info">Wer den Link öffnet, sieht die Partie und kann sie analysieren.</div>
+  <input class="eingabe" id="t-link" readonly>
+  <div class="knoepfe">
+    <button class="btn haupt" id="t-kopieren">🔗 LINK KOPIEREN</button>
+    <button class="btn" id="t-teilen">📱 TEILEN …</button>
+    <button class="btn" id="t-mail">✉ PER E-MAIL</button>
+    <button class="btn" id="t-pgn">📋 PGN KOPIEREN</button>
+    <button class="btn" id="t-datei">💾 ALS PGN-DATEI SPEICHERN</button>
+    <button class="btn" data-zu="d-teilen">ZURÜCK</button>
+  </div>
+</div></div>
+
+<div id="toast" class="versteckt"></div>
+<div id="pruef"></div>
+
+<script src="engine.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   VORIX SCHACH – die Seite
+   Speicher im Browser: „vorixSchach" (Profil, Einstellungen, laufende Partie)
+   Sitzung des Vorix-Kontos: „vorixSchachKonto"
+   ===================================================================== */
+const V = window.VorixSchach;
+const $ = id => document.getElementById(id);
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const FIGUR_ZEICHEN = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' };
+const sanSchoen = s => s.replace(/[KQRBN]/g, c => FIGUR_ZEICHEN[c]);
+const WENIG_BEWEGUNG = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TEST = new URLSearchParams(location.search).has('selbsttest');
+
+/* ---------------- Speicher ---------------- */
+const SPEICHER = 'vorixSchach';
+const STANDARD = () => ({ v: 1, gast: false, konto: null, profil: null, ein: { thema: 'vorix', ton: true, hilfen: true, drehen: false }, laufend: null });
+function laden() {
+  try { const d = JSON.parse(localStorage.getItem(SPEICHER)); if (d && d.v === 1) { const s = STANDARD(); return Object.assign(s, d, { ein: Object.assign(s.ein, d.ein || {}) }); } } catch (e) {}
+  return STANDARD();
+}
+let daten = laden();
+function sichern() { try { localStorage.setItem(SPEICHER, JSON.stringify(daten)); } catch (e) {} }
+const neuesProfil = elo => ({ elo, spiele: 0, siege: 0, remis: 0, niederlagen: 0, serie: 0, besteSerie: 0, hoch: elo, verlauf: [elo], partien: [], bots: {}, abz: {}, freunde: {} });
+const meinName = () => (daten.konto ? daten.konto.name : 'Gast');
+
+/* ---------------- Bots (Stärke steht in engine.js) ---------------- */
+const BOTS = [
+  { name: 'Bauer Bodo', bild: 'wP', text: 'Lernt gerade die Regeln. Stellt oft Figuren ein.' },
+  { name: 'Springer Sam', bild: 'wN', text: 'Kennt die Züge, übersieht aber viel.' },
+  { name: 'Läufer Lia', bild: 'wB', text: 'Schlägt, was herumsteht. Plant noch wenig.' },
+  { name: 'Turm Toni', bild: 'wR', text: 'Spielt solide und macht nur manchmal Fehler.' },
+  { name: 'Dame Dana', bild: 'wQ', text: 'Sieht Tricks über mehrere Züge.' },
+  { name: 'König Karl', bild: 'wK', text: 'Stark. Verzeiht fast keinen Fehler.' },
+  { name: 'Meister Max', bild: 'bN', text: 'Rechnet tief und spielt sehr genau.' },
+  { name: 'VORIX X', bild: 'bK', text: 'Die volle Rechenkraft. Viel Glück.' },
+].map((b, i) => Object.assign(b, { stufe: i, elo: V.BOT_STUFEN[i].elo }));
+
+/* ---------------- Eröffnungen (Zugfolge → Name) ---------------- */
+const BUCH = [
+  ['e4', 'Königsbauernspiel'], ['d4', 'Damenbauernspiel'], ['c4', 'Englische Eröffnung'], ['Nf3', 'Zukertort-Eröffnung'], ['Nf3 d5 c4', 'Réti-Eröffnung'], ['f4', 'Bird-Eröffnung'],
+  ['b3', 'Larsen-Eröffnung'], ['g3', 'Königsfianchetto'], ['b4', 'Orang-Utan-Eröffnung'], ['g4', 'Grobs Angriff'],
+  ['e4 e5', 'Offenes Spiel'], ['e4 e5 Nf3', 'Königsspringerspiel'], ['e4 e5 Nf3 Nc6', 'Königsspringerspiel'],
+  ['e4 e5 Nf3 Nc6 Bc4', 'Italienische Partie'], ['e4 e5 Nf3 Nc6 Bc4 Bc5', 'Italienische Partie (Giuoco Piano)'], ['e4 e5 Nf3 Nc6 Bc4 Bc5 b4', 'Evans-Gambit'],
+  ['e4 e5 Nf3 Nc6 Bc4 Nf6', 'Zweispringerspiel im Nachzuge'], ['e4 e5 Nf3 Nc6 Bb5', 'Spanische Partie'], ['e4 e5 Nf3 Nc6 Bb5 a6', 'Spanische Partie (Morphy-Verteidigung)'],
+  ['e4 e5 Nf3 Nc6 Bb5 Nf6', 'Spanische Partie (Berliner Verteidigung)'], ['e4 e5 Nf3 Nc6 d4', 'Schottische Partie'], ['e4 e5 Nf3 Nc6 Nc3', 'Dreispringerspiel'],
+  ['e4 e5 Nf3 Nc6 Nc3 Nf6', 'Vierspringerspiel'], ['e4 e5 Nf3 Nf6', 'Russische Verteidigung'], ['e4 e5 Nf3 d6', 'Philidor-Verteidigung'], ['e4 e5 Nf3 f5', 'Lettisches Gambit'],
+  ['e4 e5 Nc3', 'Wiener Partie'], ['e4 e5 f4', 'Königsgambit'], ['e4 e5 f4 exf4', 'Angenommenes Königsgambit'], ['e4 e5 Bc4', 'Läuferspiel'], ['e4 e5 d4', 'Mittelgambit'], ['e4 e5 Qh5', 'Parham-Angriff (frühe Dame)'],
+  ['e4 c5', 'Sizilianische Verteidigung'], ['e4 c5 Nc3', 'Geschlossene Sizilianische Verteidigung'], ['e4 c5 c3', 'Sizilianisch (Alapin-Variante)'], ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6', 'Sizilianisch (Najdorf-Variante)'],
+  ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6', 'Sizilianisch (Drachenvariante)'], ['e4 e6', 'Französische Verteidigung'], ['e4 e6 d4 d5 e5', 'Französisch (Vorstoßvariante)'], ['e4 e6 d4 d5 exd5', 'Französisch (Abtauschvariante)'],
+  ['e4 c6', 'Caro-Kann-Verteidigung'], ['e4 d5', 'Skandinavische Verteidigung'], ['e4 d6', 'Pirc-Verteidigung'], ['e4 g6', 'Moderne Verteidigung'], ['e4 Nf6', 'Aljechin-Verteidigung'], ['e4 b6', 'Owen-Verteidigung'], ['e4 Nc6', 'Nimzowitsch-Verteidigung'],
+  ['d4 d5', 'Geschlossenes Spiel'], ['d4 d5 c4', 'Damengambit'], ['d4 d5 c4 dxc4', 'Angenommenes Damengambit'], ['d4 d5 c4 e6', 'Abgelehntes Damengambit'], ['d4 d5 c4 c6', 'Slawische Verteidigung'],
+  ['d4 d5 Bf4', 'Londoner System'], ['d4 Nf6 Bf4', 'Londoner System'], ['d4 d5 Nf3 Nf6 Bf4', 'Londoner System'], ['d4 d5 e4', 'Blackmar-Diemer-Gambit'],
+  ['d4 Nf6', 'Indische Verteidigung'], ['d4 Nf6 c4 g6 Nc3 Bg7', 'Königsindische Verteidigung'], ['d4 Nf6 c4 g6 Nc3 d5', 'Grünfeld-Indische Verteidigung'], ['d4 Nf6 c4 e6 Nc3 Bb4', 'Nimzowitsch-Indische Verteidigung'],
+  ['d4 Nf6 c4 e6 Nf3 b6', 'Damenindische Verteidigung'], ['d4 Nf6 c4 c5', 'Benoni-Verteidigung'], ['d4 Nf6 c4 e5', 'Budapester Gambit'], ['d4 f5', 'Holländische Verteidigung'],
+].map(e => [e[0] + ' ', e[1]]);
+function eroeffnung(san) {           // längste bekannte Zugfolge, die zum Anfang der Partie passt
+  const t = san.join(' ') + ' ';
+  let best = '', laenge = 0;
+  for (const [folge, name] of BUCH) if (folge.length > laenge && t.startsWith(folge)) { best = name; laenge = folge.length; }
+  return best;
+}
+const imBuch = san => { const t = san.join(' ') + ' '; return BUCH.some(e => e[0].startsWith(t)); };
+
+/* ---------------- Töne ---------------- */
+const TON = (() => {
+  let ctx;
+  function piep(f, d, typ, v, wann) {
+    if (!daten.ein.ton) return;
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + (wann || 0);
+      o.type = typ || 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(v || .08, t); g.gain.exponentialRampToValueAtTime(.0001, t + d);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d + .02);
+    } catch (e) {}
+  }
+  return {
+    zug: () => piep(300, .07, 'triangle', .14),
+    schlag: () => { piep(210, .08, 'square', .06); piep(140, .12, 'triangle', .12, .03); },
+    schach: () => { piep(660, .09, 'triangle', .1); piep(880, .13, 'triangle', .1, .09); },
+    sieg: () => [523, 659, 784, 1047].forEach((f, i) => piep(f, .2, 'triangle', .1, i * .11)),
+    verloren: () => [392, 330, 262].forEach((f, i) => piep(f, .24, 'sine', .1, i * .15)),
+    remis: () => { piep(440, .16, 'sine', .08); piep(440, .22, 'sine', .08, .2); },
+    klick: () => piep(520, .04, 'sine', .05),
+  };
+})();
+
+/* ---------------- Fenster, Meldungen, Ansichten ---------------- */
+const auf = id => $(id).classList.remove('versteckt');
+const zu = id => $(id).classList.add('versteckt');
+document.querySelectorAll('[data-zu]').forEach(k => k.addEventListener('click', () => zu(k.dataset.zu)));
+let toastZeit = 0;
+function toast(text) { const t = $('toast'); t.textContent = text; t.classList.remove('versteckt'); clearTimeout(toastZeit); toastZeit = setTimeout(() => t.classList.add('versteckt'), 2600); }
+let ansicht = 'start';
+function zeige(name) {
+  ansicht = name;
+  for (const a of ['start', 'spiel', 'profil']) $('a-' + a).classList.toggle('versteckt', a !== name);
+  document.querySelectorAll('.navlinks button').forEach(k => k.classList.toggle('aktiv', k.dataset.ziel === name || (name === 'spiel' && k.dataset.ziel === (P && P.modus === 'analyse' ? 'analyse' : 'spielen'))));
+  document.querySelector('footer').classList.toggle('versteckt', name === 'spiel');
+  if (name === 'start') startZeichnen();
+  if (name === 'profil') profilZeichnen();
+  window.scrollTo(0, 0);
+}
+
+/* =====================================================================
+   Brett-Anzeige (wird zweimal benutzt: großes Brett und Vorschau-Brett)
+   ===================================================================== */
+function BrettAnsicht(wurzel, mitKoordinaten) {
+  wurzel.innerHTML = '<div class="felder"></div><div class="figuren"></div><svg class="pfeile" viewBox="0 0 8 8"></svg>';
+  const felderEl = wurzel.children[0], figEl = wurzel.children[1], pfeilEl = wurzel.children[2];
+  const felder = {};
+  let gedreht = false;
+  const xy = s => { const l = s & 7, r = s >> 4; return gedreht ? [7 - l, r] : [l, 7 - r]; };
+  function bauen() {
+    felderEl.innerHTML = '';
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      const l = gedreht ? 7 - x : x, r = gedreht ? y : 7 - y, d = document.createElement('div');
+      d.className = 'feld ' + (((l + r) & 1) ? 'h' : 'd');
+      if (mitKoordinaten && x === 0) d.insertAdjacentHTML('beforeend', '<i class="kz">' + (r + 1) + '</i>');
+      if (mitKoordinaten && y === 7) d.insertAdjacentHTML('beforeend', '<i class="kb">' + 'abcdefgh'[l] + '</i>');
+      felderEl.appendChild(d); felder[r * 16 + l] = d;
+    }
+  }
+  function setzen(el, s) { const p = xy(s); el.dataset.feld = s; el.style.transform = 'translate(' + p[0] * 100 + '%,' + p[1] * 100 + '%)'; }
+  const name = f => 'fig f-' + ((f & 8) ? 'b' : 'w') + ' PNBRQK'[f & 7];
+  function zeichnen(b, anim) {
+    const karte = new Map();
+    figEl.querySelectorAll('.fig').forEach(e => karte.set(+e.dataset.feld, e));
+    if (anim) {
+      const von = V.zugVon(anim), nach = V.zugNach(anim), e = karte.get(von);
+      if (e) {
+        const alt = karte.get(nach); if (alt) alt.remove();
+        karte.delete(von); karte.set(nach, e); setzen(e, nach);
+        if (V.zugArt(anim) & 4) {
+          const kurz = (nach & 7) === 6, tv = kurz ? nach + 1 : nach - 2, tn = kurz ? nach - 1 : nach + 1, t = karte.get(tv);
+          if (t) { karte.delete(tv); karte.set(tn, t); setzen(t, tn); }
+        }
+      }
+    }
+    for (let s = 0; s < 120; s++) {            // Abgleich: alles, was nicht stimmt, ohne Bewegung richtigstellen
+      if (s & 0x88) { s += 7; continue; }
+      const f = b.figur(s), e = karte.get(s);
+      if (!f) { if (e) e.remove(); continue; }
+      if (e) { if (e.className !== name(f) && !e.classList.contains('zieh')) e.className = name(f); }
+      else { const n = document.createElement('div'); n.className = name(f); setzen(n, s); figEl.appendChild(n); }
+    }
+  }
+  function drehen(g) { if (g === gedreht) return false; gedreht = g; bauen(); figEl.innerHTML = ''; return true; }
+  function pfeil(a, b, farbe) {
+    const p1 = xy(a), p2 = xy(b), x1 = p1[0] + .5, y1 = p1[1] + .5, x2 = p2[0] + .5, y2 = p2[1] + .5;
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / len, uy = (y2 - y1) / len, px = -uy, py = ux, ex = x2 - ux * .34, ey = y2 - uy * .34;
+    const pts = [[x1 + px * .09 + ux * .28, y1 + py * .09 + uy * .28], [ex + px * .09, ey + py * .09], [ex + px * .25, ey + py * .25], [x2, y2],
+      [ex - px * .25, ey - py * .25], [ex - px * .09, ey - py * .09], [x1 - px * .09 + ux * .28, y1 - py * .09 + uy * .28]];
+    pfeilEl.insertAdjacentHTML('beforeend', '<polygon points="' + pts.map(p => p[0].toFixed(3) + ',' + p[1].toFixed(3)).join(' ') + '" fill="' + farbe + '" opacity=".88"/>');
+  }
+  function note(s, farbe, text) {
+    const n = document.createElement('div'); n.className = 'note'; const p = xy(s);
+    n.style.transform = 'translate(' + p[0] * 100 + '%,' + p[1] * 100 + '%)';
+    n.innerHTML = '<b style="background:' + farbe + '">' + text + '</b>'; figEl.appendChild(n);
+  }
+  function aufraeumen() { pfeilEl.innerHTML = ''; figEl.querySelectorAll('.note').forEach(n => n.remove()); }
+  function feldBei(ev) {
+    const r = wurzel.getBoundingClientRect(), x = Math.floor((ev.clientX - r.left) / r.width * 8), y = Math.floor((ev.clientY - r.top) / r.height * 8);
+    if (x < 0 || x > 7 || y < 0 || y > 7) return -1;
+    return gedreht ? y * 16 + (7 - x) : (7 - y) * 16 + x;
+  }
+  bauen();
+  return { zeichnen, drehen, pfeil, note, aufraeumen, feldBei, setzen, felder, figBei: s => figEl.querySelector('.fig[data-feld="' + s + '"]'), gedreht: () => gedreht, wurzel };
+}
+const HB = BrettAnsicht($('brett'), true);
+
+/* =====================================================================
+   Rechnen im Hintergrund (Web Worker). Geht das nicht, rechnet die Seite selbst.
+   ===================================================================== */
+let arbeiter = null, ohneArbeiter = false, auftragNr = 0, lokalBrett = null;
+const wartend = new Map();
+function arbeiterHolen() {
+  if (arbeiter || ohneArbeiter) return arbeiter;
+  try {
+    arbeiter = new Worker('engine.js');
+    arbeiter.onmessage = e => { const f = wartend.get(e.data.id); if (f) { wartend.delete(e.data.id); f(e.data); } };
+    arbeiter.onerror = () => { ohneArbeiter = true; arbeiter = null; const alle = [...wartend.values()]; wartend.clear(); alle.forEach(f => f({ typ: 'fehler', text: 'Worker' })); };
+  } catch (e) { ohneArbeiter = true; arbeiter = null; }
+  return arbeiter;
+}
+function rechne(a) {
+  return new Promise(ok => {
+    a.id = ++auftragNr;
+    const w = arbeiterHolen();
+    if (!w) { setTimeout(() => { lokalBrett = lokalBrett || V.Schach(); ok(V.auftrag(lokalBrett, a)); }, 20); return; }
+    wartend.set(a.id, antwort => {
+      if (antwort.typ === 'fehler' && antwort.text === 'Worker') { lokalBrett = lokalBrett || V.Schach(); ok(V.auftrag(lokalBrett, a)); } else ok(antwort);
+    });
+    w.postMessage(a);
+  });
+}
+function rechnenAbbrechen() { if (arbeiter) { arbeiter.terminate(); arbeiter = null; } wartend.clear(); }
+
+/* =====================================================================
+   Die Partie
+   ===================================================================== */
+let P = null, partieNr = 0, wahl = -1, ziele = [], zieh = null, uhrStand = Date.now();
+const spielerVon = f => (f === 'w' ? P.weiss : P.schwarz);
+const amEnde = () => P.sicht === P.zuege.length;
+const sichtBrett = () => (amEnde() ? P.brett : V.Schach(P.fens[P.sicht]));
+const eloNeu = (elo, gegner, punkte, spiele) => Math.max(100, Math.round(elo + (spiele < 15 ? 40 : 24) * (punkte - 1 / (1 + Math.pow(10, (gegner - elo) / 400)))));
+
+function neuePartie(o) {
+  rechnenAbbrechen();
+  const b = V.Schach(o.startFen || V.START_FEN);
+  P = { nr: ++partieNr, modus: o.modus, weiss: o.weiss, schwarz: o.schwarz, ich: o.ich || null, uhr: o.uhr || null, startFen: b.fen(), brett: b,
+        zuege: [], san: [], fens: [b.fen()], gewertet: !!o.gewertet, hilfe: !!o.hilfe, ende: o.ende || null, sicht: 0, ana: null, flip: false, tipp: null,
+        zeit: o.zeit || (o.uhr ? { w: o.uhr.min * 60000, s: o.uhr.min * 60000 } : null), t: o.t || Date.now() };
+  for (const u of (o.zuege || [])) { const m = b.vonUci(u); if (!m) break; P.san.push(b.san(m)); b.ziehe(m); P.zuege.push(u); P.fens.push(b.fen()); }
+  P.sicht = o.modus === 'analyse' ? 0 : P.zuege.length;
+  wahl = -1; ziele = []; uhrStand = Date.now();
+  $('balken').classList.add('versteckt');
+  zeige('spiel'); ausrichten(); allesZeichnen();
+  if (P.modus !== 'analyse' && !P.ende) { const st = b.status(); if (st.ende) partieEnde(st); else { laufendSichern(); naechster(); } }
+  return P;
+}
+function ausrichten() {
+  let g = P.modus === 'bot' ? P.ich === 's' : (P.modus === 'lokal' && daten.ein.drehen && !P.ende ? P.brett.amZug() === 's' : false);
+  if (P.flip) g = !g;
+  return HB.drehen(g);
+}
+function laufendSichern() {
+  if (!P || P.modus === 'analyse' || P.ende) { daten.laufend = null; sichern(); return; }
+  daten.laufend = { modus: P.modus, weiss: P.weiss, schwarz: P.schwarz, ich: P.ich, uhr: P.uhr, zeit: P.zeit, startFen: P.startFen, zuege: P.zuege, gewertet: P.gewertet, hilfe: P.hilfe, t: P.t };
+  sichern();
+}
+function darfZiehen() {
+  if (!P || P.ende || P.modus === 'analyse' || !amEnde() || ansicht !== 'spiel') return false;
+  return P.modus === 'lokal' || P.brett.amZug() === P.ich;
+}
+function zugMachen(m) {
+  const b = P.brett, farbe = b.amZug(), s = b.san(m), schlag = V.zugArt(m) & 1;
+  b.ziehe(m);
+  P.zuege.push(V.uci(m)); P.san.push(s); P.fens.push(b.fen()); P.sicht = P.zuege.length; P.tipp = null;
+  if (P.uhr && P.zuege.length > 1) P.zeit[farbe] += (P.uhr.plus || 0) * 1000;
+  uhrStand = Date.now(); wahl = -1; ziele = [];
+  allesZeichnen(m);
+  if (/[+#]/.test(s)) TON.schach(); else if (schlag) TON.schlag(); else TON.zug();
+  const st = b.status();
+  if (st.ende) { partieEnde(st); return; }
+  laufendSichern();
+  if (P.modus === 'lokal' && daten.ein.drehen) { const p = P; setTimeout(() => { if (P === p && !p.ende && ausrichten()) allesZeichnen(); }, 450); }
+  naechster();
+}
+function naechster() { if (P.modus === 'bot' && P.brett.amZug() !== P.ich) botAmZug(); }
+async function botAmZug() {
+  const p = P, start = Date.now(), stufe = spielerVon(p.brett.amZug()).bot;
+  const r = await rechne({ typ: 'bot', fen: p.startFen, zuege: p.zuege.slice(), stufe });
+  if (!TEST) await pause(Math.max(0, 420 + Math.random() * 480 - (Date.now() - start)));
+  if (P !== p || p.ende || !r.zug) return;
+  const m = p.brett.vonUci(r.zug);
+  if (m) zugMachen(m);
+}
+
+/* ---------------- Eingabe: tippen oder ziehen ---------------- */
+function waehle(s) { wahl = s; ziele = s < 0 ? [] : P.brett.legaleZuege().filter(m => V.zugVon(m) === s); markieren(sichtBrett()); }
+async function versuche(von, nach) {
+  const passend = ziele.filter(m => V.zugNach(m) === nach);
+  if (!passend.length) return false;
+  let m = passend[0];
+  if (passend.length > 1) {            // Umwandlung: Figur aussuchen
+    const typ = await umwandlungFragen(P.brett.amZug());
+    m = passend.find(x => V.zugUm(x) === typ) || passend[0];
+  }
+  zugMachen(m);
+  return true;
+}
+function umwandlungFragen(farbe) {
+  return new Promise(ok => {
+    const f = farbe === 's' ? 'b' : 'w';
+    $('umw').innerHTML = [[5, 'Q'], [4, 'R'], [3, 'B'], [2, 'N']].map(x => '<button data-t="' + x[0] + '"><img src="figuren/' + f + x[1] + '.svg" alt=""></button>').join('');
+    $('umw').querySelectorAll('button').forEach(k => { k.onclick = () => { zu('d-umw'); ok(+k.dataset.t); }; });
+    auf('d-umw');
+  });
+}
+const brettEl = $('brett');
+brettEl.addEventListener('pointerdown', e => {
+  if (!darfZiehen()) return;
+  const s = HB.feldBei(e); if (s < 0) return;
+  const f = P.brett.figur(s), eigen = f && (((f & 8) ? 's' : 'w') === P.brett.amZug());
+  if (wahl >= 0 && !eigen) { versuche(wahl, s).then(ok => { if (!ok) waehle(-1); }); return; }
+  if (!eigen) { waehle(-1); return; }
+  waehle(s);
+  const el = HB.figBei(s);
+  if (el) { zieh = { el, s, x: e.clientX, y: e.clientY, bewegt: false }; try { brettEl.setPointerCapture(e.pointerId); } catch (x) {} }
+});
+brettEl.addEventListener('pointermove', e => {
+  if (!zieh) return;
+  if (!zieh.bewegt && Math.hypot(e.clientX - zieh.x, e.clientY - zieh.y) < 6) return;
+  zieh.bewegt = true; zieh.el.classList.add('zieh');
+  const r = brettEl.getBoundingClientRect(), g = r.width / 8;
+  zieh.el.style.transform = 'translate(' + (e.clientX - r.left - g / 2) + 'px,' + (e.clientY - r.top - g / 2) + 'px) scale(1.12)';
+});
+function ziehEnde(e) {
+  if (!zieh) return;
+  const z = zieh; zieh = null; z.el.classList.remove('zieh');
+  if (!z.bewegt) return;
+  const s = e.type === 'pointercancel' ? -1 : HB.feldBei(e);
+  if (s >= 0 && s !== z.s) versuche(z.s, s).then(ok => { if (!ok) { HB.setzen(z.el, z.s); } });
+  else HB.setzen(z.el, z.s);
+}
+brettEl.addEventListener('pointerup', ziehEnde);
+brettEl.addEventListener('pointercancel', ziehEnde);
+
+/* ---------------- Uhr ---------------- */
+const uhrText = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+setInterval(() => {
+  const jetzt = Date.now();
+  if (!P || !P.uhr || P.ende || P.modus === 'analyse' || P.zuege.length < 1) { uhrStand = jetzt; return; }
+  const f = P.brett.amZug();
+  P.zeit[f] -= jetzt - uhrStand; uhrStand = jetzt;
+  if (P.zeit[f] <= 0) { P.zeit[f] = 0; partieEnde({ ende: true, grund: 'zeit', sieger: f === 'w' ? 's' : 'w' }); return; }
+  uhrZeichnen();
+}, 200);
+
+/* ---------------- Spielende, Elo, Abzeichen ---------------- */
+const GRUND = { matt: 'Schachmatt', patt: 'Patt: kein Zug mehr möglich, aber kein Schach', material: 'Zu wenig Figuren für ein Matt', '50': '50 Züge ohne Schlagen und ohne Bauernzug',
+  dreifach: 'Dreimal dieselbe Stellung', zeit: 'Zeit abgelaufen', aufgabe: 'Aufgegeben', remis: 'Remis vereinbart' };
+const ABZEICHEN = [
+  ['erster', '🏁', 'Erster Sieg'], ['serie3', '🔥', '3 Siege in Folge'], ['blitz', '⚡', 'Sieg in höchstens 15 Zügen'], ['riese', '🗡', 'Bot besiegt, der 300 Elo stärker ist'],
+  ['elo1000', '🥉', 'Elo 1000 erreicht'], ['elo1400', '🥈', 'Elo 1400 erreicht'], ['elo1800', '🥇', 'Elo 1800 erreicht'], ['spiele25', '♟', '25 Partien gespielt'],
+  ['genau90', '🎯', 'Partie mit 90 % Genauigkeit'], ['alle', '👑', 'Alle acht Bots besiegt'],
+];
+function abzeichenGeben(liste) {
+  const neu = [];
+  for (const k of liste) if (!daten.profil.abz[k]) { daten.profil.abz[k] = Date.now(); neu.push(ABZEICHEN.find(a => a[0] === k)); }
+  return neu;
+}
+function partieEnde(st) {
+  if (!P || P.ende) return;
+  rechnenAbbrechen();
+  P.ende = { sieger: st.sieger, grund: st.grund };
+  const pr = daten.profil;
+  let neueAbz = [];
+  if (P.modus === 'bot' && pr) {
+    const punkte = st.sieger === null ? .5 : st.sieger === P.ich ? 1 : 0, bot = spielerVon(P.ich === 'w' ? 's' : 'w');
+    const wertbar = P.gewertet && !P.hilfe, vor = pr.elo;
+    if (wertbar) { pr.elo = eloNeu(vor, bot.elo, punkte, pr.spiele); pr.verlauf.push(pr.elo); if (pr.verlauf.length > 150) pr.verlauf.shift(); pr.hoch = Math.max(pr.hoch, pr.elo); }
+    pr.spiele++;
+    const liste = [];
+    if (punkte === 1) {
+      pr.siege++; pr.serie++; pr.besteSerie = Math.max(pr.besteSerie, pr.serie);
+      if (wertbar) { pr.bots[bot.bot] = (pr.bots[bot.bot] || 0) + 1; liste.push('erster'); if (pr.serie >= 3) liste.push('serie3'); if (P.zuege.length <= 30) liste.push('blitz'); if (bot.elo - vor >= 300) liste.push('riese'); if (BOTS.every(b => pr.bots[b.stufe])) liste.push('alle'); }
+    } else { pr.serie = 0; if (punkte === 0) pr.niederlagen++; else pr.remis++; }
+    if (pr.elo >= 1000) liste.push('elo1000'); if (pr.elo >= 1400) liste.push('elo1400'); if (pr.elo >= 1800) liste.push('elo1800'); if (pr.spiele >= 25) liste.push('spiele25');
+    neueAbz = abzeichenGeben(liste);
+    P.ende.elo = { vor, nach: pr.elo, wertbar };
+  } else if (P.modus === 'lokal' && P.gewertet && pr) {
+    const fr = pr.freunde, a = P.weiss.name, b = P.schwarz.name, pw = st.sieger === null ? .5 : st.sieger === 'w' ? 1 : 0;
+    fr[a] = fr[a] || { elo: 800, spiele: 0 }; fr[b] = fr[b] || { elo: 800, spiele: 0 };
+    const ea = fr[a].elo, eb = fr[b].elo;
+    fr[a].elo = eloNeu(ea, eb, pw, 99); fr[b].elo = eloNeu(eb, ea, 1 - pw, 99); fr[a].spiele++; fr[b].spiele++;
+    P.ende.freunde = { a, b, da: fr[a].elo - ea, db: fr[b].elo - eb };
+  }
+  if (pr && P.zuege.length) {
+    pr.partien.unshift({ t: Date.now(), w: P.weiss.name, s: P.schwarz.name, ich: P.ich, bot: P.modus === 'bot' ? spielerVon(P.ich === 'w' ? 's' : 'w').bot : null,
+      erg: st.sieger === 'w' ? '1-0' : st.sieger === 's' ? '0-1' : '½-½', grund: st.grund, z: P.zuege.join('.'), fen: P.startFen === V.START_FEN ? '' : P.startFen });
+    if (pr.partien.length > 30) pr.partien.length = 30;
+  }
+  daten.laufend = null; sichern();
+  wahl = -1; ziele = [];
+  ausrichten(); allesZeichnen();
+  endeZeigen(neueAbz);
+}
+function endeZeigen(neueAbz) {
+  const e = P.ende, botSpiel = P.modus === 'bot';
+  let zeichen, titel;
+  if (e.sieger === null) { zeichen = '🤝'; titel = 'REMIS'; TON.remis(); }
+  else if (botSpiel) { const gewonnen = e.sieger === P.ich; zeichen = gewonnen ? '🏆' : '💥'; titel = gewonnen ? 'SIEG!' : 'NIEDERLAGE'; if (gewonnen) { TON.sieg(); konfetti(); } else TON.verloren(); }
+  else { zeichen = '🏆'; titel = esc(spielerVon(e.sieger).name).toUpperCase() + ' GEWINNT'; TON.sieg(); konfetti(); }
+  $('en-zeichen').textContent = zeichen; $('en-titel').innerHTML = titel;
+  $('en-text').textContent = GRUND[e.grund] + '. ' + Math.ceil(P.zuege.length / 2) + ' Züge.';
+  let elo = '';
+  if (e.elo) {
+    const d = e.elo.nach - e.elo.vor;
+    elo = e.elo.wertbar ? 'Elo ' + e.elo.vor + ' → <b class="' + (d >= 0 ? 'p' : 'm') + '">' + e.elo.nach + ' (' + (d >= 0 ? '+' : '') + d + ')</b>' : '<span style="font-size:14px;opacity:.7">Ohne Wertung (Tipp oder Zurücknehmen benutzt)</span>';
+  } else if (e.freunde) {
+    const f = e.freunde, z = d => (d >= 0 ? '+' : '') + d;
+    elo = '<span style="font-size:14px">' + esc(f.a) + ' ' + z(f.da) + ' · ' + esc(f.b) + ' ' + z(f.db) + '</span>';
+  }
+  $('en-elo').innerHTML = elo;
+  $('en-abz').textContent = neueAbz && neueAbz.length ? 'Neues Abzeichen: ' + neueAbz.map(a => a[1] + ' ' + a[2]).join(', ') : '';
+  if (!TEST) setTimeout(() => { if (P && P.ende === e) auf('d-ende'); }, 650);
+}
+
+/* =====================================================================
+   Zeichnen
+   ===================================================================== */
+const KLASSE = {
+  glanz: ['#18b8b0', '!!', 'Glanzzug'], best: ['#62b23a', '★', 'Bester Zug'], super: ['#8fbf4d', '✓', 'Sehr gut'], gut: ['#9aa57a', '✓', 'Gut'],
+  buch: ['#a98a67', '📖', 'Buchzug'], naja: ['#f2c230', '?!', 'Ungenau'], fehler: ['#f08c2a', '?', 'Fehler'], patzer: ['#e2383f', '??', 'Patzer'],
+};
+function allesZeichnen(anim) {
+  const b = sichtBrett();
+  HB.zeichnen(b, anim || 0);
+  markieren(b); spielerZeichnen(b); zuglisteZeichnen(); statusZeichnen(b); knoepfeZeichnen(); analyseZeichnen();
+}
+function markieren(b) {
+  for (const s in HB.felder) HB.felder[s].classList.remove('wahl', 'ziel', 'schlag', 'letzt', 'schach');
+  HB.aufraeumen();
+  if (P.sicht > 0) { const u = P.zuege[P.sicht - 1]; HB.felder[V.feldVonName(u.slice(0, 2))].classList.add('letzt'); HB.felder[V.feldVonName(u.slice(2, 4))].classList.add('letzt'); }
+  if (b.imSchach()) HB.felder[b.koenigsFeld(b.amZug())].classList.add('schach');
+  if (wahl >= 0 && amEnde()) {
+    HB.felder[wahl].classList.add('wahl');
+    if (daten.ein.hilfen) for (const m of ziele) { const e = HB.felder[V.zugNach(m)]; e.classList.add('ziel'); if (V.zugArt(m) & 1) e.classList.add('schlag'); }
+  }
+  if (P.tipp && amEnde()) HB.pfeil(V.feldVonName(P.tipp.slice(0, 2)), V.feldVonName(P.tipp.slice(2, 4)), '#00aaff');
+  const A = P.ana;
+  if (A && !A.laeuft && A.klassen.length) {
+    const w = A.werte[P.sicht];
+    if (w && w.best && P.sicht < P.zuege.length && w.best !== P.zuege[P.sicht]) HB.pfeil(V.feldVonName(w.best.slice(0, 2)), V.feldVonName(w.best.slice(2, 4)), '#3fbf5a');
+    const k = A.klassen[P.sicht];
+    if (k) HB.note(V.feldVonName(P.zuege[P.sicht - 1].slice(2, 4)), KLASSE[k][0], KLASSE[k][1]);
+  }
+}
+function geschlagen(b) {            // was fehlt jeder Farbe gegenüber der Grundstellung?
+  const soll = [0, 8, 2, 2, 2, 1, 0], w = soll.slice(), s = soll.slice(), wert = [0, 1, 3, 3, 5, 9, 0];
+  let diff = 0;
+  for (let f = 0; f < 120; f++) { if (f & 0x88) { f += 7; continue; } const x = b.figur(f); if (!x) continue; if (x & 8) { s[x & 7]--; diff -= wert[x & 7]; } else { w[x & 7]--; diff += wert[x & 7]; } }
+  return { w, s, diff };
+}
+function spielerZeichnen(b) {
+  const untenFarbe = HB.gedreht() ? 's' : 'w', g = geschlagen(b);
+  for (const [id, farbe] of [['sp-unten', untenFarbe], ['sp-oben', untenFarbe === 'w' ? 's' : 'w']]) {
+    const el = $(id), sp = spielerVon(farbe), fehlt = farbe === 'w' ? g.s : g.w, vorteil = farbe === 'w' ? g.diff : -g.diff;
+    el.querySelector('.sp-bild').innerHTML = sp.bot != null ? '<img src="figuren/' + BOTS[sp.bot].bild + '.svg" alt="">' : esc((sp.name || '?')[0].toUpperCase());
+    el.querySelector('.sp-name').innerHTML = '<i class="pkt ' + farbe + '"></i>' + esc(sp.name) + (sp.elo ? '<small>' + sp.elo + '</small>' : '');
+    let h = '';
+    for (const t of [5, 4, 3, 2, 1]) for (let i = 0; i < Math.max(0, fehlt[t]); i++) h += '<img src="figuren/' + (farbe === 'w' ? 'b' : 'w') + ' PNBRQ'[t] + '.svg" alt="">';
+    el.querySelector('.sp-geschl').innerHTML = h + (vorteil > 0 ? '<span>+' + vorteil + '</span>' : '');
+    el.classList.toggle('dran', !P.ende && P.modus !== 'analyse' && P.brett.amZug() === farbe);
+    el.querySelector('.uhr').classList.toggle('versteckt', !P.uhr || P.modus === 'analyse');
+    el.querySelector('.uhr').dataset.farbe = farbe;
+  }
+  uhrZeichnen();
+}
+function uhrZeichnen() {
+  if (!P || !P.uhr) return;
+  document.querySelectorAll('.spieler .uhr').forEach(u => {
+    const f = u.dataset.farbe, ms = P.zeit[f]; u.textContent = uhrText(ms);
+    const laeuft = !P.ende && P.zuege.length > 0 && P.brett.amZug() === f;
+    u.classList.toggle('laeuft', laeuft && ms >= 20000); u.classList.toggle('knapp', laeuft && ms < 20000);
+  });
+}
+function zuglisteZeichnen() {
+  const A = P.ana && !P.ana.laeuft ? P.ana : null;
+  let h = '';
+  const ersterSchwarz = P.startFen.split(' ')[1] === 'b', nr0 = +P.startFen.split(' ')[5] || 1;
+  for (let i = 0; i < P.zuege.length; i++) {
+    const halb = i + (ersterSchwarz ? 1 : 0);
+    if (halb % 2 === 0 || i === 0) h += '<div class="nr">' + (nr0 + Math.floor(halb / 2)) + '.</div>' + (i === 0 && ersterSchwarz ? '<div></div>' : '');
+    const k = A && A.klassen[i + 1];
+    h += '<button data-p="' + (i + 1) + '"' + (P.sicht === i + 1 ? ' class="jetzt"' : '') + '>' + (k ? '<i style="background:' + KLASSE[k][0] + '" title="' + KLASSE[k][2] + '"></i>' : '') + sanSchoen(P.san[i]) + '</button>';
+  }
+  const el = $('zugliste'); el.innerHTML = h || '<div style="grid-column:1/4;opacity:.5;font-weight:500;font-size:15px">Noch kein Zug.</div>';
+  const jetzt = el.querySelector('.jetzt'); if (jetzt) jetzt.scrollIntoView({ block: 'nearest' });
+}
+$('zugliste').addEventListener('click', e => { const k = e.target.closest('button'); if (k) geheZu(+k.dataset.p); });
+function statusZeichnen(b) {
+  let t, klein = '';
+  if (P.ende) {
+    t = P.ende.sieger === null ? 'REMIS' : (P.ende.sieger === 'w' ? 'WEISS' : 'SCHWARZ') + ' GEWINNT';
+    klein = GRUND[P.ende.grund] || '';
+  } else if (P.modus === 'analyse') { t = 'ANALYSE'; klein = P.weiss.name + ' gegen ' + P.schwarz.name; }
+  else if (!amEnde()) { t = 'RÜCKBLICK'; klein = 'Zug ' + P.sicht + ' von ' + P.zuege.length + '. Mit ⏭ zurück zur Partie.'; }
+  else {
+    const f = P.brett.amZug(), sp = spielerVon(f);
+    t = sp.bot != null ? esc(sp.name).toUpperCase() + ' DENKT …' : (P.modus === 'bot' ? 'DU BIST DRAN' : esc(sp.name).toUpperCase() + ' IST DRAN');
+    klein = (f === 'w' ? 'Weiß' : 'Schwarz') + ' am Zug' + (b.imSchach() ? ' · Schach!' : '');
+  }
+  $('status').innerHTML = t + '<small>' + esc(klein) + '</small>';
+  const name = P.startFen === V.START_FEN ? eroeffnung(P.san.slice(0, Math.max(P.sicht, 1))) : '';
+  $('eroeffnung').textContent = name && P.sicht > 0 ? '📖 ' + name : '';
+  const hin = $('hinweis');
+  if (P.modus === 'bot' && !P.ende && P.hilfe) { hin.textContent = 'Ohne Wertung: Du hast einen Tipp oder „Zurück“ benutzt.'; hin.classList.remove('versteckt'); } else hin.classList.add('versteckt');
+}
+function knoepfeZeichnen() {
+  const k = [];
+  if (P.modus !== 'analyse' && !P.ende) {
+    k.push(['💡 TIPP', 'tipp'], ['↩ ZURÜCK', 'zurueck'], ['🔄 DREHEN', 'drehen']);
+    if (P.modus === 'lokal') k.push(['🤝 REMIS', 'remis']);
+    k.push(['🏳 AUFGEBEN', 'aufgeben', 'rot']);
+  } else {
+    if (!P.ana) k.push(['📊 ANALYSE', 'analyse', 'haupt']);
+    k.push(['🔁 NEUE PARTIE', 'neu'], ['📤 TEILEN', 'teilen'], ['🔄 DREHEN', 'drehen']);
+  }
+  $('spiel-knoepfe').innerHTML = k.map(x => '<button class="btn klein ' + (x[2] || '') + '" data-a="' + x[1] + '">' + x[0] + '</button>').join('');
+}
+$('spiel-knoepfe').addEventListener('click', e => {
+  const k = e.target.closest('button'); if (!k || !P) return;
+  const a = k.dataset.a;
+  if (a === 'tipp') tippHolen();
+  else if (a === 'zurueck') zugZurueck();
+  else if (a === 'drehen') { P.flip = !P.flip; ausrichten(); allesZeichnen(); }
+  else if (a === 'aufgeben') { if (P.zuege.length < 2 || confirm('Wirklich aufgeben?')) { const verlierer = P.modus === 'bot' ? P.ich : P.brett.amZug(); if (P.zuege.length < 2 && P.modus === 'bot') { daten.laufend = null; sichern(); P = null; zeige('start'); } else partieEnde({ ende: true, grund: 'aufgabe', sieger: verlierer === 'w' ? 's' : 'w' }); } }
+  else if (a === 'remis') { if (confirm('Sind beide mit Remis einverstanden?')) partieEnde({ ende: true, grund: 'remis', sieger: null }); }
+  else if (a === 'analyse') analyseStarten();
+  else if (a === 'neu') { if (P.modus === 'lokal') lokalDialog(); else botDialog(); }
+  else if (a === 'teilen') teilenDialog();
+});
+async function tippHolen() {
+  if (!darfZiehen()) return;
+  const p = P;
+  p.hilfe = true; laufendSichern(); statusZeichnen(p.brett);
+  const r = await rechne({ typ: 'analyse', fen: p.startFen, zuege: p.zuege.slice(), zeit: 500 });
+  if (P !== p || !amEnde() || !r.best) return;
+  p.tipp = r.best; markieren(p.brett);
+}
+function zugZurueck() {
+  if (!P || P.ende || P.modus === 'analyse' || !P.zuege.length) return;
+  rechnenAbbrechen();
+  let n = 1;
+  if (P.modus === 'bot') { n = P.brett.amZug() === P.ich ? 2 : 1; if (P.zuege.length < n) return; P.hilfe = true; }
+  for (let i = 0; i < n; i++) { P.brett.nimmZurueck(); P.zuege.pop(); P.san.pop(); P.fens.pop(); }
+  P.sicht = P.zuege.length; P.tipp = null; wahl = -1; ziele = [];
+  ausrichten(); allesZeichnen(); laufendSichern(); naechster();
+}
+function geheZu(n) {
+  if (!P) return;
+  n = Math.max(0, Math.min(P.zuege.length, n));
+  if (n === P.sicht) return;
+  const vor = n === P.sicht + 1;
+  P.sicht = n; wahl = -1; ziele = [];
+  let anim = 0;
+  if (vor) anim = V.Schach(P.fens[n - 1]).vonUci(P.zuege[n - 1]);
+  allesZeichnen(anim);
+  if (vor) TON.klick();
+}
+$('nv-anfang').onclick = () => geheZu(0); $('nv-zurueck').onclick = () => geheZu(P.sicht - 1);
+$('nv-vor').onclick = () => geheZu(P.sicht + 1); $('nv-ende').onclick = () => geheZu(P.zuege.length);
+document.addEventListener('keydown', e => {
+  if (ansicht !== 'spiel' || !P || /INPUT|TEXTAREA/.test(document.activeElement.tagName) || document.querySelector('.ebene:not(.versteckt)')) return;
+  if (e.key === 'ArrowLeft') geheZu(P.sicht - 1); else if (e.key === 'ArrowRight') geheZu(P.sicht + 1);
+  else if (e.key === 'Home') geheZu(0); else if (e.key === 'End') geheZu(P.zuege.length); else return;
+  e.preventDefault();
+});
+
+/* =====================================================================
+   Analyse
+   ===================================================================== */
+const gewinn = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-10000, Math.min(10000, cp)))) - 1);      // Gewinnchance in Prozent
+const wertText = w => (w.matt ? 'M' + Math.abs(w.matt) : Math.abs(w.cp) >= 10000 ? '#' : (w.cp > 0 ? '+' : '') + (w.cp / 100).toFixed(1));
+function istOpfer(b, m) {            // Stellt der Zug absichtlich eine Figur hin, die geschlagen werden kann?
+  if (!m) return false;
+  const wert = [0, 1, 3, 3, 5, 9, 0], nach = V.zugNach(m), fig = b.figur(V.zugVon(m)) & 7, beute = b.figur(nach) & 7;
+  if (fig < 2 || fig > 5 || V.zugUm(m) || wert[fig] - wert[beute] < 2) return false;
+  b.ziehe(m);
+  let opfer = false;
+  for (const x of b.legaleZuege()) {
+    if (V.zugNach(x) !== nach || !(V.zugArt(x) & 1)) continue;
+    if (wert[b.figur(V.zugVon(x)) & 7] < wert[fig]) { opfer = true; break; }
+    b.ziehe(x); const gedeckt = b.legaleZuege().some(y => V.zugNach(y) === nach && (V.zugArt(y) & 1)); b.nimmZurueck();
+    if (!gedeckt) { opfer = true; break; }
+  }
+  b.nimmZurueck();
+  return opfer;
+}
+async function analyseStarten() {
+  const p = P;
+  if (!p || (p.ana && p.ana.laeuft)) return;
+  if (!p.zuege.length) { toast('Es gibt noch keinen Zug zum Analysieren.'); return; }
+  zu('d-ende');
+  const n = p.zuege.length, zeit = n > 90 ? 110 : n > 50 ? 170 : 240;
+  p.ana = { laeuft: true, werte: new Array(n + 1).fill(null), klassen: [], verlust: [], genau: null, fertig: 0 };
+  $('balken').classList.remove('versteckt');
+  allesZeichnen();
+  for (let i = 0; i <= n; i++) {
+    const r = await rechne({ typ: 'analyse', fen: p.startFen, zuege: p.zuege.slice(0, i), zeit });
+    if (P !== p || !p.ana) return;
+    p.ana.werte[i] = r.typ === 'fehler' ? { cp: 0, matt: 0, best: '', linie: [] } : r;
+    p.ana.fertig = i + 1;
+    $('ana-fort').firstElementChild.style.width = Math.round((i + 1) / (n + 1) * 100) + '%';
+    if (i % 4 === 0) graphZeichnen();
+  }
+  analyseAuswerten(p);
+  p.ana.laeuft = false;
+  if (p.sicht === 0 && p.modus === 'analyse') p.sicht = 0;
+  allesZeichnen();
+}
+function analyseAuswerten(p) {
+  const A = p.ana, n = p.zuege.length, summe = { w: 0, s: 0 }, anzahl = { w: 0, s: 0 }, b = V.Schach(p.startFen);
+  A.klassen = [null]; A.verlust = [0];
+  let buch = p.startFen === V.START_FEN;
+  for (let i = 1; i <= n; i++) {
+    const farbe = b.amZug(), vz = farbe === 'w' ? 1 : -1, vorher = A.werte[i - 1], nachher = A.werte[i];
+    const verlust = Math.max(0, gewinn(vz * vorher.cp) - gewinn(vz * nachher.cp)), gespielt = p.zuege[i - 1];
+    let k;
+    if (buch && imBuch(p.san.slice(0, i))) k = 'buch';
+    else {
+      buch = false;
+      k = gespielt === vorher.best ? 'best' : verlust < 2 ? 'super' : verlust < 5 ? 'gut' : verlust < 10 ? 'naja' : verlust < 20 ? 'fehler' : 'patzer';
+      if (k === 'best' && vz * nachher.cp > -50 && vz * vorher.cp < 600 && istOpfer(b, b.vonUci(gespielt))) k = 'glanz';
+    }
+    A.klassen[i] = k; A.verlust[i] = verlust;
+    summe[farbe] += Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * verlust) - 3.1669)); anzahl[farbe]++;
+    b.zieheUci(gespielt);
+  }
+  A.genau = { w: anzahl.w ? summe.w / anzahl.w : null, s: anzahl.s ? summe.s / anzahl.s : null };
+  if (p.modus === 'bot' && daten.profil && p.ich && A.genau[p.ich] >= 90 && anzahl[p.ich] >= 10) { const neu = abzeichenGeben(['genau90']); sichern(); if (neu.length) toast('Neues Abzeichen: ' + neu[0][1] + ' ' + neu[0][2]); }
+}
+function analyseZeichnen() {
+  const A = P.ana, block = $('ana-block');
+  block.classList.toggle('versteckt', !A);
+  if (!A) return;
+  $('ana-fort').classList.toggle('versteckt', !A.laeuft);
+  for (const id of ['ana-genau', 'ana-zaehler', 'coach']) $(id).classList.toggle('versteckt', A.laeuft);
+  graphZeichnen();
+  const w = A.werte[P.sicht], balken = $('balken');
+  if (w) {
+    const anteil = gewinn(w.cp), oben = HB.gedreht();
+    balken.classList.toggle('oben', oben);
+    balken.firstElementChild.style.height = anteil + '%';
+    const z = balken.lastElementChild; z.textContent = wertText(w).replace('+', '').replace('-', '');
+    z.className = (w.cp >= 0) === !oben ? '' : 's';
+    z.style.color = w.cp >= 0 ? '#111' : '#eee';
+  }
+  if (A.laeuft) return;
+  const pz = v => (v == null ? '–' : v.toFixed(1) + ' %');
+  $('ana-genau').innerHTML = '<div><b>' + pz(A.genau.w) + '</b><span><i class="pkt w"></i>' + esc(P.weiss.name) + '</span></div><div><b>' + pz(A.genau.s) + '</b><span><i class="pkt s"></i>' + esc(P.schwarz.name) + '</span></div>';
+  const farbe = P.ich || 'w', zahl = {};
+  for (let i = 1; i < A.klassen.length; i++) if ((i % 2 === 1) === ((P.startFen.split(' ')[1] === 'b') !== (farbe === 'w'))) zahl[A.klassen[i]] = (zahl[A.klassen[i]] || 0) + 1;
+  $('ana-zaehler').innerHTML = ['glanz', 'best', 'naja', 'fehler', 'patzer'].filter(k => zahl[k]).map(k => '<span><i style="background:' + KLASSE[k][0] + '"></i>' + zahl[k] + ' × ' + KLASSE[k][2] + '</span>').join('') || '<span>Keine Fehler bei ' + (farbe === 'w' ? 'Weiß' : 'Schwarz') + '</span>';
+  let text;
+  if (P.sicht === 0) text = 'Geh mit ▶ oder den Pfeiltasten durch die Partie. Der grüne Pfeil zeigt den besten Zug.';
+  else {
+    const k = A.klassen[P.sicht], vor = A.werte[P.sicht - 1];
+    text = '<b style="color:' + KLASSE[k][0] + '">' + KLASSE[k][2] + (k === 'patzer' ? '!' : '') + '</b> ' + sanSchoen(P.san[P.sicht - 1]);
+    if ((k === 'naja' || k === 'fehler' || k === 'patzer') && vor.best) { const vb = V.Schach(P.fens[P.sicht - 1]), bm = vb.vonUci(vor.best); if (bm) text += ' · Besser war <b>' + sanSchoen(vb.san(bm)) + '</b>.'; }
+    if (w) text += ' <span style="opacity:.6">Bewertung ' + wertText(w) + '</span>';
+  }
+  $('coach').innerHTML = text;
+  $('coach').style.borderLeftColor = P.sicht && A.klassen[P.sicht] ? KLASSE[A.klassen[P.sicht]][0] : 'var(--blau)';
+}
+function graphZeichnen() {
+  const A = P && P.ana; if (!A) return;
+  const c = $('graph'), x = c.getContext('2d'), W = c.width, H = c.height, n = Math.max(1, A.werte.length - 1);
+  x.clearRect(0, 0, W, H); x.fillStyle = '#1b1f27'; x.fillRect(0, 0, W, H);
+  const px = i => i / n * W, py = w => H - gewinn(w.cp) / 100 * H;
+  x.beginPath(); x.moveTo(0, H);
+  let letzter = -1;
+  for (let i = 0; i < A.werte.length; i++) { if (!A.werte[i]) break; x.lineTo(px(i), py(A.werte[i])); letzter = i; }
+  if (letzter >= 0) { x.lineTo(px(letzter), H); x.closePath(); x.fillStyle = '#eef3f9'; x.fill(); }
+  x.strokeStyle = 'rgba(0,170,255,.7)'; x.lineWidth = 1; x.beginPath(); x.moveTo(0, H / 2); x.lineTo(W, H / 2); x.stroke();
+  if (!A.laeuft) for (let i = 1; i < A.klassen.length; i++) { const k = A.klassen[i]; if (k === 'fehler' || k === 'patzer' || k === 'glanz') { x.fillStyle = KLASSE[k][0]; x.beginPath(); x.arc(px(i), py(A.werte[i]), 5, 0, 7); x.fill(); } }
+  x.strokeStyle = '#00aaff'; x.lineWidth = 3; x.beginPath(); x.moveTo(px(P.sicht), 0); x.lineTo(px(P.sicht), H); x.stroke();
+}
+$('graph').addEventListener('click', e => { if (!P || !P.ana) return; const r = e.currentTarget.getBoundingClientRect(); geheZu(Math.round((e.clientX - r.left) / r.width * P.zuege.length)); });
+
+/* =====================================================================
+   Partie-Fenster: Bot wählen, 1 gegen 1, Analyse, Teilen
+   ===================================================================== */
+let botWahl = 2;
+function botKarten(ziel, klickbar) {
+  const pr = daten.profil, elo = pr ? pr.elo : 800;
+  let passend = 0; BOTS.forEach(b => { if (Math.abs(b.elo - elo) < Math.abs(BOTS[passend].elo - elo)) passend = b.stufe; });
+  $(ziel).innerHTML = BOTS.map(b => '<div class="bot' + (klickbar && b.stufe === botWahl ? ' gewaehlt' : '') + '" data-b="' + b.stufe + '" role="button" tabindex="0">' +
+    (b.stufe === passend ? '<span class="schild">PASST ZU DIR</span>' : '') + (pr && pr.bots[b.stufe] ? '<span class="haken" title="Schon besiegt">✔</span>' : '') +
+    '<div class="bot-bild"><img src="figuren/' + b.bild + '.svg" alt=""></div><div><div class="bot-name">' + b.name.toUpperCase() + '</div><div class="bot-elo">ELO ' + b.elo + '</div><div class="bot-text">' + b.text + '</div></div></div>').join('');
+  return passend;
+}
+function wahlReihe(id) { $(id).addEventListener('click', e => { const k = e.target.closest('button'); if (!k) return; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('an', x === k)); TON.klick(); }); }
+const wahlWert = id => $(id).querySelector('.an').dataset.w;
+['d-farbe', 'd-zeit', 'l-zeit'].forEach(wahlReihe);
+const uhrAus = w => { if (w === '0') return null; const t = w.split('+'); return { min: +t[0], plus: +(t[1] || 0) }; };
+function botDialog(stufe) {
+  if (!daten.profil) { stufeFragen(() => botDialog(stufe)); return; }
+  const passend = botKarten('d-bots', false);
+  botWahl = stufe != null ? stufe : passend;
+  botKarten('d-bots', true);
+  auf('d-bot');
+}
+for (const id of ['d-bots', 'start-bots']) $(id).addEventListener('click', e => {
+  const k = e.target.closest('.bot'); if (!k) return;
+  TON.klick();
+  if (id === 'start-bots') botDialog(+k.dataset.b); else { botWahl = +k.dataset.b; botKarten('d-bots', true); }
+});
+$('d-bot-los').onclick = () => {
+  const bot = BOTS[botWahl], w = wahlWert('d-farbe'), ich = w === 'z' ? (Math.random() < .5 ? 'w' : 's') : w;
+  const mensch = { name: meinName(), elo: daten.profil.elo }, gegner = { name: bot.name, elo: bot.elo, bot: bot.stufe };
+  zu('d-bot');
+  neuePartie({ modus: 'bot', ich, weiss: ich === 'w' ? mensch : gegner, schwarz: ich === 'w' ? gegner : mensch, uhr: uhrAus(wahlWert('d-zeit')), gewertet: true });
+};
+function lokalDialog() {
+  if (!daten.profil) { stufeFragen(lokalDialog); return; }
+  $('l-namen').innerHTML = Object.keys(daten.profil.freunde).map(n => '<option value="' + esc(n) + '">').join('');
+  if (!$('l-weiss').value) $('l-weiss').value = daten.konto ? daten.konto.name : '';
+  $('l-drehen').checked = daten.ein.drehen;
+  auf('d-1v1');
+}
+$('l-los').onclick = () => {
+  const a = $('l-weiss').value.trim().slice(0, 16) || 'Weiß', b = $('l-schwarz').value.trim().slice(0, 16) || 'Schwarz';
+  daten.ein.drehen = $('l-drehen').checked; sichern();
+  const frei = a === 'Weiß' || b === 'Schwarz' || a.toLowerCase() === b.toLowerCase();
+  zu('d-1v1');
+  neuePartie({ modus: 'lokal', weiss: { name: a }, schwarz: { name: b }, uhr: uhrAus(wahlWert('l-zeit')), gewertet: $('l-werten').checked && !frei });
+  if ($('l-werten').checked && frei) toast('Ohne Wertung: Für die Rangliste braucht ihr zwei verschiedene Namen.');
+};
+function stufeFragen(danach) {
+  auf('d-stufe');
+  $('d-stufe').querySelectorAll('button').forEach(k => { k.onclick = () => { daten.profil = neuesProfil(+k.dataset.elo); sichern(); zu('d-stufe'); startZeichnen(); if (danach) danach(); }; });
+}
+/* ---- Analyse-Fenster ---- */
+function partieZeile(p, i) {
+  const ichGewinn = p.ich ? (p.erg === '½-½' ? 'r' : ((p.erg === '1-0') === (p.ich === 'w') ? 'g' : 'v')) : 'r';
+  return '<div class="zeile"><b class="' + ichGewinn + '">' + p.erg + '</b><span>' + esc(p.w) + ' – ' + esc(p.s) + ' · ' + Math.ceil(p.z.split('.').length / 2) + ' Züge</span><button class="btn klein" data-i="' + i + '">ANSEHEN</button></div>';
+}
+function partieOeffnen(p, gleichAnalysieren) {
+  neuePartie({ modus: 'analyse', weiss: { name: p.w }, schwarz: { name: p.s }, ich: p.ich || null, startFen: p.fen || V.START_FEN, zuege: p.z ? p.z.split('.') : [],
+    ende: p.erg && p.erg !== '*' ? { sieger: p.erg === '1-0' ? 'w' : p.erg === '0-1' ? 's' : null, grund: p.grund || '' } : null });
+  if (gleichAnalysieren && P.zuege.length) analyseStarten();
+}
+function analyseDialog() {
+  const liste = daten.profil ? daten.profil.partien : [];
+  $('a-partien').innerHTML = liste.slice(0, 6).map(partieZeile).join('') || '<div class="klein-text" style="margin:0 0 6px">Du hast noch keine Partie gespielt.</div>';
+  $('a-fehler').textContent = '';
+  auf('d-ana');
+}
+$('a-partien').addEventListener('click', e => { const k = e.target.closest('button'); if (!k) return; zu('d-ana'); partieOeffnen(daten.profil.partien[+k.dataset.i], true); });
+$('p-partien').addEventListener('click', e => { const k = e.target.closest('button'); if (!k) return; partieOeffnen(daten.profil.partien[+k.dataset.i], true); });
+function pgnLesen(text) {
+  text = String(text).trim();
+  if (/^\s*([pnbrqkPNBRQK1-8]+\/){7}[pnbrqkPNBRQK1-8]+\s+[wb]\b/.test(text)) { V.Schach(text); return { fen: text, zuege: [], w: 'Weiß', s: 'Schwarz', erg: '*' }; }
+  const kopf = n => { const m = text.match(new RegExp('\\[' + n + '\\s+"([^"]*)"\\]', 'i')); return m ? m[1] : ''; };
+  const fen = kopf('FEN') || V.START_FEN;
+  let t = text.replace(/\[[^\]]*\]/g, ' ').replace(/\{[^}]*\}/g, ' ').replace(/;[^\n]*/g, ' ');
+  while (/\([^()]*\)/.test(t)) t = t.replace(/\([^()]*\)/g, ' ');
+  const teile = t.replace(/\$\d+/g, ' ').replace(/\d+\.+/g, ' ').split(/\s+/).filter(x => x && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(x));
+  const b = V.Schach(fen), zuege = [];
+  for (const x of teile) {
+    const m = b.vonSan(x) || b.vonUci(x.toLowerCase());
+    if (!m) throw new Error('Zug ' + (zuege.length + 1) + ' („' + x.slice(0, 12) + '“) verstehe ich nicht.');
+    zuege.push(V.uci(m)); b.ziehe(m);
+  }
+  if (!zuege.length && fen === V.START_FEN) throw new Error('Ich habe keinen Zug gefunden.');
+  return { fen, zuege, w: kopf('White') || 'Weiß', s: kopf('Black') || 'Schwarz', erg: kopf('Result') || '*' };
+}
+$('a-los').onclick = () => {
+  const text = $('a-text').value;
+  if (!text.trim()) { $('a-fehler').textContent = 'Füge erst eine Partie oder Stellung ein.'; return; }
+  try {
+    const p = pgnLesen(text);
+    zu('d-ana');
+    partieOeffnen({ w: p.w.slice(0, 20), s: p.s.slice(0, 20), fen: p.fen === V.START_FEN ? '' : p.fen, z: p.zuege.join('.'), erg: p.erg === '1/2-1/2' ? '½-½' : p.erg }, true);
+  } catch (err) { $('a-fehler').textContent = String(err.message || err).replace(/^FEN: /, 'Stellung: '); }
+};
+/* ---- Teilen ---- */
+function pgnText(p) {
+  const erg = p.ende ? (p.ende.sieger === 'w' ? '1-0' : p.ende.sieger === 's' ? '0-1' : '1/2-1/2') : '*', d = new Date(p.t || Date.now());
+  let t = '[Event "VORIX SCHACH"]\n[Site "ibralox37.github.io/vorix-schach"]\n[Date "' + d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + String(d.getDate()).padStart(2, '0') + '"]\n' +
+    '[White "' + p.weiss.name.replace(/"/g, '') + '"]\n[Black "' + p.schwarz.name.replace(/"/g, '') + '"]\n[Result "' + erg + '"]\n' + (p.startFen !== V.START_FEN ? '[SetUp "1"]\n[FEN "' + p.startFen + '"]\n' : '') + '\n';
+  const schwarzZuerst = p.startFen.split(' ')[1] === 'b', nr0 = +p.startFen.split(' ')[5] || 1;
+  p.san.forEach((s, i) => { const h = i + (schwarzZuerst ? 1 : 0); if (h % 2 === 0) t += (nr0 + h / 2) + '. '; else if (i === 0) t += nr0 + '... '; t += s + ' '; });
+  return t + erg + '\n';
+}
+function teilLink(p) {
+  const q = new URLSearchParams({ p: p.zuege.join('.'), w: p.weiss.name, s: p.schwarz.name });
+  if (p.ende) q.set('e', p.ende.sieger === 'w' ? '1-0' : p.ende.sieger === 's' ? '0-1' : 'r');
+  return location.origin + location.pathname + '#' + q.toString();
+}
+async function kopiere(text, meldung) {
+  try { await navigator.clipboard.writeText(text); toast(meldung); }
+  catch (e) { const f = $('t-link'); f.value = text; f.select(); toast('Markiert. Jetzt mit Strg+C kopieren.'); }
+}
+function teilenDialog() {
+  if (!P || !P.zuege.length) { toast('Es gibt noch nichts zum Teilen.'); return; }
+  if (P.startFen !== V.START_FEN) { kopiere(pgnText(P), 'PGN kopiert.'); return; }
+  zu('d-ende');
+  $('t-link').value = teilLink(P);
+  $('t-teilen').classList.toggle('versteckt', !navigator.share);
+  auf('d-teilen');
+}
+$('t-kopieren').onclick = () => kopiere($('t-link').value, 'Link kopiert.');
+$('t-teilen').onclick = () => navigator.share({ title: 'VORIX SCHACH', text: P.weiss.name + ' gegen ' + P.schwarz.name, url: teilLink(P) }).catch(() => {});
+$('t-mail').onclick = () => { location.href = 'mailto:?subject=' + encodeURIComponent('Schachpartie: ' + P.weiss.name + ' gegen ' + P.schwarz.name) + '&body=' + encodeURIComponent('Schau dir diese Partie auf VORIX SCHACH an:\n\n' + teilLink(P) + '\n'); };
+$('t-pgn').onclick = () => kopiere(pgnText(P), 'PGN kopiert.');
+$('t-datei').onclick = () => {
+  const a = document.createElement('a'), url = URL.createObjectURL(new Blob([pgnText(P)], { type: 'application/x-chess-pgn' }));
+  a.href = url; a.download = 'vorix-schach-' + new Date().toISOString().slice(0, 10) + '.pgn'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+};
+$('en-ana').onclick = analyseStarten;
+$('en-neu').onclick = () => { zu('d-ende'); if (P.modus === 'lokal') lokalDialog(); else botDialog(P.modus === 'bot' ? spielerVon(P.ich === 'w' ? 's' : 'w').bot : null); };
+$('en-teilen').onclick = teilenDialog;
+function geteiltePartieLesen() {
+  if (location.hash.length < 4) return false;
+  try {
+    const q = new URLSearchParams(location.hash.slice(1)), z = q.get('p');
+    if (!z || !/^[a-h1-8nbrq.]+$/.test(z)) return false;
+    const e = q.get('e');
+    history.replaceState(null, '', location.pathname + location.search);
+    partieOeffnen({ w: (q.get('w') || 'Weiß').slice(0, 20), s: (q.get('s') || 'Schwarz').slice(0, 20), z, erg: e === 'r' ? '½-½' : e || '*' }, false);
+    toast('Geteilte Partie geöffnet.');
+    return true;
+  } catch (err) { return false; }
+}
+
+/* =====================================================================
+   Startseite und Profil
+   ===================================================================== */
+function hochzaehlen(el, ziel) {
+  if (WENIG_BEWEGUNG || TEST) { el.textContent = ziel; return; }
+  const start = performance.now(), von = 0;
+  (function schritt(t) { const k = Math.min(1, (t - start) / 900), w = Math.round(von + (ziel - von) * (1 - Math.pow(1 - k, 3))); el.textContent = w; if (k < 1) requestAnimationFrame(schritt); })(start);
+}
+function startZeichnen() {
+  const pr = daten.profil;
+  if (pr) { hochzaehlen($('z-elo'), pr.elo); hochzaehlen($('z-spiele'), pr.spiele); hochzaehlen($('z-siege'), pr.siege); hochzaehlen($('z-serie'), pr.besteSerie); }
+  else { $('z-elo').textContent = '–'; for (const id of ['z-spiele', 'z-siege', 'z-serie']) $(id).textContent = '0'; }
+  botKarten('start-bots', false);
+  $('h-weiter').classList.toggle('versteckt', !daten.laufend);
+  $('konto-knopf').textContent = daten.konto ? '👤 ' + daten.konto.name : 'ANMELDEN';
+}
+function linie(c, werte, farbe) {
+  const x = c.getContext('2d'), W = c.width, H = c.height, rand = 26;
+  x.clearRect(0, 0, W, H);
+  const min = Math.min.apply(null, werte) - 40, max = Math.max.apply(null, werte) + 40, n = Math.max(1, werte.length - 1);
+  const px = i => rand + i / n * (W - rand * 2), py = v => H - rand - (v - min) / (max - min) * (H - rand * 2);
+  x.strokeStyle = 'rgba(120,190,255,.14)'; x.lineWidth = 1; x.font = '20px Rajdhani, sans-serif'; x.fillStyle = 'rgba(255,255,255,.5)';
+  for (let k = 0; k <= 2; k++) { const v = min + (max - min) * k / 2, y = py(v); x.beginPath(); x.moveTo(rand, y); x.lineTo(W - rand, y); x.stroke(); x.fillText(Math.round(v), rand + 4, y - 5); }
+  const verlauf = x.createLinearGradient(0, 0, 0, H); verlauf.addColorStop(0, 'rgba(0,170,255,.35)'); verlauf.addColorStop(1, 'rgba(0,170,255,0)');
+  x.beginPath(); x.moveTo(px(0), H - rand); werte.forEach((v, i) => x.lineTo(px(i), py(v))); x.lineTo(px(werte.length - 1), H - rand); x.closePath(); x.fillStyle = verlauf; x.fill();
+  x.beginPath(); werte.forEach((v, i) => (i ? x.lineTo(px(i), py(v)) : x.moveTo(px(i), py(v)))); x.strokeStyle = farbe; x.lineWidth = 4; x.lineJoin = 'round'; x.shadowColor = farbe; x.shadowBlur = 14; x.stroke(); x.shadowBlur = 0;
+  x.fillStyle = '#fff'; x.beginPath(); x.arc(px(werte.length - 1), py(werte[werte.length - 1]), 7, 0, 7); x.fill();
+}
+function profilZeichnen() {
+  if (!daten.profil) { stufeFragen(profilZeichnen); return; }
+  const pr = daten.profil;
+  $('p-elo').textContent = pr.elo;
+  $('p-elo-text').textContent = meinName() + ' · Höchste Elo ' + pr.hoch + ' · Die Zahl gilt nur für VORIX SCHACH.';
+  linie($('elo-graph'), pr.verlauf.length > 1 ? pr.verlauf : [pr.elo, pr.elo], '#00aaff');
+  const quote = pr.spiele ? Math.round(pr.siege / pr.spiele * 100) + ' %' : '–';
+  $('p-werte').innerHTML = [[pr.spiele, 'Partien'], [pr.siege, 'Siege'], [pr.remis, 'Remis'], [pr.niederlagen, 'Verloren'], [quote, 'Siegquote'], [pr.besteSerie, 'Beste Serie']].map(w => '<div><b>' + w[0] + '</b><span>' + w[1] + '</span></div>').join('');
+  $('p-bots').innerHTML = BOTS.map(b => '<button' + (pr.bots[b.stufe] ? ' class="an"' : '') + ' data-b="' + b.stufe + '" title="' + b.name + '">' + (pr.bots[b.stufe] ? '✔ ' : '') + b.elo + '</button>').join('');
+  $('p-abz').innerHTML = ABZEICHEN.map(a => '<div' + (pr.abz[a[0]] ? ' class="da"' : '') + '><b>' + a[1] + '</b>' + a[2] + '</div>').join('');
+  $('p-partien').innerHTML = pr.partien.map(partieZeile).join('') || '<div class="klein-text" style="margin:0">Noch keine Partie.</div>';
+  const fr = Object.entries(pr.freunde).sort((a, b) => b[1].elo - a[1].elo);
+  $('p-freunde').innerHTML = fr.map((f, i) => '<div class="zeile"><b>' + (i + 1) + '.</b><span>' + esc(f[0]) + '</span><b style="color:var(--blau)">' + f[1].elo + '</b><small style="opacity:.6">' + f[1].spiele + ' Sp.</small></div>').join('') || '<div class="klein-text" style="margin:0">Spielt 1 gegen 1 mit Namen, dann steht ihr hier.</div>';
+  const farben = { vorix: ['#d5e6f7', '#4a7fc4'], klassik: ['#f0d9b5', '#b58863'], gruen: ['#ebecd0', '#739552'], nacht: ['#9fb2cc', '#2b4470'] };
+  $('p-farben').innerHTML = Object.keys(farben).map(k => '<button data-t="' + k + '"' + (daten.ein.thema === k ? ' class="an"' : '') + ' title="' + k + '"><i style="background:' + farben[k][0] + '"></i><i style="background:' + farben[k][1] + '"></i></button>').join('');
+  $('e-ton').checked = daten.ein.ton; $('e-hilfen').checked = daten.ein.hilfen;
+}
+$('p-bots').addEventListener('click', e => { const k = e.target.closest('button'); if (k) botDialog(+k.dataset.b); });
+$('p-farben').addEventListener('click', e => { const k = e.target.closest('button'); if (!k) return; daten.ein.thema = k.dataset.t; sichern(); document.body.dataset.thema = daten.ein.thema; profilZeichnen(); });
+$('e-ton').onchange = e => { daten.ein.ton = e.target.checked; sichern(); TON.klick(); };
+$('e-hilfen').onchange = e => { daten.ein.hilfen = e.target.checked; sichern(); };
+$('e-loeschen').onclick = () => { if (confirm('Wirklich alles löschen? Elo, Partien und Abzeichen auf diesem Gerät sind dann weg.')) { daten.profil = null; daten.laufend = null; sichern(); zeige('start'); } };
+
+/* ---- Leiste oben ---- */
+function navKlick(ziel) {
+  if (ziel === 'start') zeige('start');
+  else if (ziel === 'profil') zeige('profil');
+  else if (ziel === 'analyse') analyseDialog();
+  else if (ziel === 'spielen') { if (P && !P.ende && P.modus !== 'analyse') zeige('spiel'); else if (daten.laufend) weiterspielen(); else botDialog(); }
+}
+document.querySelectorAll('.navlinks button').forEach(k => k.addEventListener('click', () => navKlick(k.dataset.ziel)));
+$('n-marke').onclick = () => zeige('start');
+$('h-bot').onclick = () => botDialog(); $('h-1v1').onclick = lokalDialog; $('h-ana').onclick = analyseDialog;
+function weiterspielen() { const l = daten.laufend; if (!l) return; neuePartie(Object.assign({}, l, { zeit: l.zeit ? Object.assign({}, l.zeit) : null })); }
+$('h-weiter').onclick = weiterspielen;
+
+/* ---- Vorschau-Brett auf der Startseite: Morphy – Herzog Karl und Graf Isouard, Paris 1858 ---- */
+const OPER = 'e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#'.split(' ');
+const DB = BrettAnsicht($('demo-brett'), false);
+let demoB = V.Schach(), demoNr = 0;
+DB.zeichnen(demoB, 0);
+function demoSchritt() {
+  if (ansicht !== 'start' || document.hidden) return;
+  for (const s in DB.felder) DB.felder[s].classList.remove('letzt');
+  if (demoNr >= OPER.length) { demoB = V.Schach(); demoNr = 0; DB.zeichnen(demoB, 0); $('demo-zug').textContent = ''; return; }
+  const m = demoB.vonSan(OPER[demoNr]);
+  if (!m) { demoNr = OPER.length; return; }
+  demoB.ziehe(m); DB.zeichnen(demoB, m);
+  DB.felder[V.zugVon(m)].classList.add('letzt'); DB.felder[V.zugNach(m)].classList.add('letzt');
+  $('demo-zug').textContent = (Math.floor(demoNr / 2) + 1) + (demoNr % 2 ? '… ' : '. ') + sanSchoen(OPER[demoNr]);
+  demoNr++;
+}
+if (!TEST) setInterval(demoSchritt, WENIG_BEWEGUNG ? 2600 : 1300);
+if (!WENIG_BEWEGUNG) $('demo').addEventListener('pointermove', e => {
+  const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+  $('demo-innen').style.transform = 'rotateX(' + (18 - y * 14) + 'deg) rotateY(' + (x * 16) + 'deg) rotateZ(' + (-4 + x * 3) + 'deg)';
+});
+$('demo').addEventListener('pointerleave', () => { $('demo-innen').style.transform = ''; });
+
+/* ---- Hintergrund: leuchtendes Netz ---- */
+(function hintergrund() {
+  const c = $('hintergrund'), x = c.getContext('2d');
+  let W, H, punkte = [];
+  function groesse() { const d = Math.min(2, window.devicePixelRatio || 1); W = c.width = innerWidth * d; H = c.height = innerHeight * d; const n = Math.round(Math.min(70, innerWidth * innerHeight / 22000)); punkte = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - .5) * .25 * d, vy: (Math.random() - .5) * .25 * d })); }
+  function bild() {
+    x.clearRect(0, 0, W, H);
+    const g = x.createRadialGradient(W * .7, H * .1, 0, W * .7, H * .1, Math.max(W, H) * .8); g.addColorStop(0, 'rgba(0,90,200,.16)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const nah = 150 * (W / innerWidth);
+    for (let i = 0; i < punkte.length; i++) {
+      const p = punkte[i]; p.x += p.vx; p.y += p.vy;
+      if (p.x < 0 || p.x > W) p.vx = -p.vx; if (p.y < 0 || p.y > H) p.vy = -p.vy;
+      for (let j = i + 1; j < punkte.length; j++) { const q = punkte[j], d = Math.hypot(p.x - q.x, p.y - q.y); if (d < nah) { x.strokeStyle = 'rgba(0,170,255,' + (.16 * (1 - d / nah)) + ')'; x.lineWidth = 1; x.beginPath(); x.moveTo(p.x, p.y); x.lineTo(q.x, q.y); x.stroke(); } }
+      x.fillStyle = 'rgba(143,220,255,.55)'; x.beginPath(); x.arc(p.x, p.y, 1.6, 0, 7); x.fill();
+    }
+  }
+  groesse(); bild();
+  addEventListener('resize', () => { groesse(); bild(); });
+  if (!WENIG_BEWEGUNG && !TEST) (function lauf() { if (!document.hidden && ansicht !== 'spiel') bild(); requestAnimationFrame(lauf); })();
+})();
+function konfetti() {
+  if (WENIG_BEWEGUNG || TEST) return;
+  const c = $('konfetti'), x = c.getContext('2d'); c.width = innerWidth; c.height = innerHeight;
+  const farben = ['#00aaff', '#8fdcff', '#ffffff', '#ffc83d', '#2fcf78'];
+  const teile = Array.from({ length: 130 }, () => ({ x: innerWidth / 2, y: innerHeight * .42, vx: (Math.random() - .5) * 17, vy: -Math.random() * 15 - 3, g: 4 + Math.random() * 6, f: farben[(Math.random() * farben.length) | 0], w: Math.random() * 6 }));
+  let n = 0;
+  (function lauf() {
+    x.clearRect(0, 0, c.width, c.height);
+    for (const t of teile) { t.vy += .42; t.x += t.vx; t.y += t.vy; t.vx *= .99; t.w += .2; x.save(); x.translate(t.x, t.y); x.rotate(t.w); x.fillStyle = t.f; x.fillRect(-t.g / 2, -t.g / 2, t.g, t.g * .6); x.restore(); }
+    if (++n < 150) requestAnimationFrame(lauf); else x.clearRect(0, 0, c.width, c.height);
+  })();
+}
+
+/* -------------------------------------------------------------------------------------------
+   Vorix-Konto (Block aus Jump over the Wall).
+   WICHTIG – nicht ändern:
+    - speicherName: VORIX SCHACH hat seine EIGENE Sitzung. Nie den Sitzungs-Schlüssel von Timer Challenge (sb-…).
+    - domain und Namensregel: genau wie in Timer Challenge, sonst passen die Konten nicht zusammen.
+    - Abmelden nur mit scope 'local'. Sonst wäre man auch in Timer Challenge abgemeldet.
+    - Hier werden keine Konten angelegt und nichts auf dem Server gespeichert. Nur anmelden und den Namen zeigen.
+   ------------------------------------------------------------------------------------------- */
+const KONTO = {
+  url: 'https://ygdgqpedwdpbxlicviks.supabase.co',
+  schluessel: 'sb_publishable_QtZnXFRDB8ypHHmOuY-qLg_MI-52tM5',   // öffentlicher Schlüssel, darf im Code stehen
+  bibliothek: 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2',
+  pruefsumme: 'sha384-WgXwGL6fUsYJWNaKJgVbrJKGRQwc1vieh2oy4kw9nXqpNDz3tdSsqEYUgeHD/NuF',   // Fingerabdruck der Datei (neue Version = neuer Fingerabdruck)
+  speicherName: 'vorixSchachKonto',
+  domain: '@spieler.kronix-timer.app',
+  timerAdresse: 'https://ibralox37.github.io/Timer-/',
+};
+let sb = null;
+function skriptLaden(src, pruefsumme) {
+  return new Promise((ok, fehler) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true; s.crossOrigin = 'anonymous';
+    if (pruefsumme) s.integrity = pruefsumme;
+    s.onload = ok; s.onerror = () => fehler(new Error('Konnte nicht laden: ' + src));
+    document.head.appendChild(s);
+  });
+}
+async function kontoClient() {
+  if (sb) return sb;
+  if (!window.supabase) await skriptLaden(KONTO.bibliothek, KONTO.pruefsumme);
+  sb = window.supabase.createClient(KONTO.url, KONTO.schluessel, { auth: { storageKey: KONTO.speicherName, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+  return sb;
+}
+const nameGueltig = name => /^[a-zA-Z0-9_]{3,20}$/.test(name);
+const nameZuMail = name => name.toLowerCase() + KONTO.domain;
+async function kontoAnmelden(eingabeName, passwort) {
+  const name = String(eingabeName || '').trim();
+  if (!nameGueltig(name)) throw new Error('name');
+  if (String(passwort || '').length < 6) throw new Error('passwort');
+  const c = await kontoClient();
+  const { data, error } = await c.auth.signInWithPassword({ email: nameZuMail(name), password: passwort });
+  if (error) throw error;
+  const id = data.user.id;
+  let echterName = name, gesperrt = false, grund = '';
+  try {            // nur lesen: der echte Name (mit Groß- und Kleinschreibung) und ob das Konto gesperrt ist
+    let antwort = await c.from('profiles').select('username,banned,ban_reason').eq('id', id).maybeSingle();
+    if (antwort.error) antwort = await c.from('profiles').select('username').eq('id', id).maybeSingle();
+    if (antwort.data) { echterName = antwort.data.username || name; gesperrt = antwort.data.banned === true; grund = antwort.data.ban_reason || ''; }
+  } catch (e) { /* dann bleibt der eingegebene Name */ }
+  if (gesperrt) { try { await c.auth.signOut({ scope: 'local' }); } catch (e) {} const f = new Error('gesperrt'); f.grund = grund; throw f; }
+  daten.konto = { id, name: String(echterName).slice(0, 20) };
+  sichern();
+}
+async function kontoAbmelden() {
+  try { const c = await kontoClient(); await c.auth.signOut({ scope: 'local' }); } catch (e) { /* offline – egal */ }
+  try { localStorage.removeItem(KONTO.speicherName); } catch (e) {}   // nur UNSERE Sitzung, nie die von Timer Challenge
+  daten.konto = null; sichern();
+}
+function kontoSpaeterPruefen() {            // gilt die Anmeldung noch? Ohne Internet bleibt der Name einfach stehen.
+  if (!daten.konto || !navigator.onLine) return;
+  kontoClient().then(c => c.auth.getSession()).then(({ data }) => { if (!data.session) { daten.konto = null; sichern(); if (ansicht === 'start') startZeichnen(); } }).catch(() => {});
+}
+function kontoFehlerText(e) {
+  const m = String((e && (e.message || e.code)) || '');
+  if (m === 'name') return 'Der Name hat 3 bis 20 Zeichen: Buchstaben, Zahlen oder _ (so wie bei Timer Challenge).';
+  if (m === 'passwort') return 'Das Passwort hat mindestens 6 Zeichen.';
+  if (m === 'gesperrt') return '⛔ Dieses Konto ist gesperrt.' + (e.grund ? ' Grund: ' + e.grund : '');
+  if (/invalid login credentials|invalid_credentials/i.test(m)) return 'Name oder Passwort stimmt nicht.';
+  if (/rate limit|too many/i.test(m)) return 'Zu viele Versuche. Warte kurz und versuch es dann nochmal.';
+  if (/fetch|network|load failed|konnte nicht laden/i.test(m)) return 'Keine Verbindung zum Vorix-Server. Ist das Internet an?';
+  return 'Das hat nicht geklappt. Versuch es gleich nochmal.';
+}
+function kontoZeigen() {
+  const an = !!daten.konto;
+  $('konto').classList.remove('start');
+  $('k-titel').textContent = '🔑 VORIX-KONTO';
+  $('k-text').textContent = 'Melde dich mit deinem Konto von Timer Challenge an.';
+  $('konto-aus').classList.toggle('versteckt', an); $('konto-an').classList.toggle('versteckt', !an);
+  $('k-fehler').textContent = ''; $('k-passwort').value = '';
+  if (an) $('k-angemeldet').textContent = daten.konto.name;
+  auf('konto');
+  if (!an && window.matchMedia('(pointer: fine)').matches) setTimeout(() => $('k-name').focus(), 250);
+}
+// Start-Fenster wie bei Timer Challenge: Anmelden, Neues Konto oder Als Gast spielen.
+function startFenster() {
+  kontoZeigen();
+  $('konto').classList.add('start');
+  $('k-titel').textContent = 'ANMELDEN';
+  $('k-text').textContent = 'Melde dich mit deinem Benutzernamen und Passwort von Timer Challenge an.';
+}
+function nachKonto() { zu('konto'); startZeichnen(); if (!daten.profil) stufeFragen(); }
+async function kontoLos() {
+  const knopf = $('k-anmelden');
+  if (knopf.disabled) return;
+  $('k-fehler').textContent = '';
+  knopf.disabled = true; knopf.textContent = 'PRÜFE …';
+  const vomStart = $('konto').classList.contains('start');
+  try {
+    await kontoAnmelden($('k-name').value, $('k-passwort').value);
+    $('k-passwort').value = '';
+    if (vomStart) nachKonto(); else { kontoZeigen(); startZeichnen(); }
+  } catch (e) { console.warn('Anmeldung:', e); $('k-fehler').textContent = kontoFehlerText(e); }
+  finally { knopf.disabled = false; knopf.textContent = 'ANMELDEN'; }
+}
+$('konto-knopf').onclick = kontoZeigen;
+$('k-gast').onclick = () => { daten.gast = true; sichern(); nachKonto(); };
+$('k-neu').onclick = () => window.open(KONTO.timerAdresse, '_blank', 'noopener');
+$('konto-aus').addEventListener('submit', e => { e.preventDefault(); kontoLos(); });
+$('k-name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('k-passwort').focus(); } });
+$('k-konto-zu').onclick = () => { $('k-passwort').value = ''; zu('konto'); };
+$('k-konto-fertig').onclick = () => zu('konto');
+$('k-abmelden').onclick = async () => { await kontoAbmelden(); daten.gast = false; sichern(); startZeichnen(); startFenster(); };
+$('k-timer').onclick = () => window.open(KONTO.timerAdresse, '_blank', 'noopener');
+
+/* =====================================================================
+   Los geht's
+   ===================================================================== */
+document.body.dataset.thema = daten.ein.thema;
+zeige('start');
+setTimeout(() => $('lader').classList.add('weg'), TEST ? 0 : 850);
+setTimeout(() => $('lader').remove(), TEST ? 50 : 2000);
+if (!geteiltePartieLesen() && !TEST) { if (!daten.konto && !daten.gast) startFenster(); else if (!daten.profil) stufeFragen(); }
+setTimeout(kontoSpaeterPruefen, 3000);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost') && !TEST) navigator.serviceWorker.register('sw.js').catch(() => {});
+window.addEventListener('error', e => { $('pruef').textContent += ' FEHLER: ' + e.message + ' (Zeile ' + e.lineno + ')'; });
+
+/* ---- Selbsttest: ?selbsttest spielt eine Bot-Partie durch und analysiert sie. Ergebnis steht im Feld „pruef". ---- */
+if (TEST) (async function selbsttest() {
+  const aus = [], ok = (name, gut, extra) => aus.push((gut ? 'ok ' : 'FALSCH ') + name + (extra ? ' [' + extra + ']' : ''));
+  try {
+    localStorage.removeItem(SPEICHER); daten = STANDARD(); daten.gast = true; daten.profil = neuesProfil(800);
+    ok('Vorschau-Partie ist gültig', (() => { const b = V.Schach(); for (const z of OPER) { const m = b.vonSan(z); if (!m) return false; b.ziehe(m); } return b.status().grund === 'matt'; })());
+    ok('Buch kennt Italienisch', eroeffnung(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']) === 'Italienische Partie');
+    for (const [folge] of BUCH) { const b = V.Schach(); let gut = true; for (const z of folge.trim().split(' ')) { const m = b.vonSan(z); if (!m) { gut = false; break; } b.ziehe(m); } if (!gut) ok('Buch-Zugfolge ' + folge, false); }
+    // Partie: Mensch (weiß) spielt, was der Rechner vorschlägt, gegen Bot Stufe 1
+    neuePartie({ modus: 'bot', ich: 'w', weiss: { name: 'Test', elo: 800 }, schwarz: { name: BOTS[1].name, elo: BOTS[1].elo, bot: 1 }, gewertet: true });
+    ok('Worker läuft', !ohneArbeiter && !!arbeiterHolen());
+    let runden = 0;
+    while (P && !P.ende && runden < 400) {
+      if (P.brett.amZug() === 'w') { const r = await rechne({ typ: 'analyse', fen: P.startFen, zuege: P.zuege.slice(), zeit: 60 }); const m = P.brett.vonUci(r.best); if (!m) break; zugMachen(m); }
+      else await pause(15);
+      runden++;
+    }
+    ok('Partie zu Ende gespielt', !!(P && P.ende), P && P.ende ? P.ende.grund + ', ' + P.zuege.length + ' Halbzüge' : 'nicht fertig');
+    ok('Weiß gewinnt gegen schwachen Bot', P.ende && P.ende.sieger === 'w');
+    ok('Elo gestiegen', daten.profil.elo > 800, 'Elo ' + daten.profil.elo);
+    ok('Partie gemerkt', daten.profil.partien.length === 1 && daten.laufend === null);
+    ok('Figuren auf dem Brett stimmen', document.querySelectorAll('#brett .fig').length === P.fens[P.fens.length - 1].split(' ')[0].replace(/[^a-zA-Z]/g, '').length);
+    await analyseStarten();
+    ok('Analyse fertig', P.ana && !P.ana.laeuft && P.ana.klassen.length === P.zuege.length + 1, 'Genauigkeit Weiß ' + (P.ana.genau.w || 0).toFixed(1) + ' %, Schwarz ' + (P.ana.genau.s || 0).toFixed(1) + ' %');
+    ok('Weiß genauer als Schwarz', P.ana.genau.w > P.ana.genau.s);
+    geheZu(3); ok('Zurückblättern', P.sicht === 3 && document.querySelectorAll('#zugliste .jetzt').length === 1);
+    const pgn = pgnText(P), gelesen = pgnLesen(pgn);
+    ok('PGN schreiben und lesen', gelesen.zuege.join('.') === P.zuege.join('.'));
+    ok('Teil-Link', /#p=/.test(teilLink(P)));
+    // 1 gegen 1 mit Schäfermatt
+    neuePartie({ modus: 'lokal', weiss: { name: 'Anna' }, schwarz: { name: 'Ben' }, gewertet: true, uhr: { min: 5, plus: 0 } });
+    for (const z of ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6', 'Qxf7#']) zugMachen(P.brett.vonSan(z));
+    ok('1 gegen 1: Matt erkannt', P.ende && P.ende.grund === 'matt' && P.ende.sieger === 'w');
+    ok('Freunde-Rangliste', daten.profil.freunde.Anna.elo > 800 && daten.profil.freunde.Ben.elo < 800);
+    ok('Eröffnung angezeigt', /Parham/.test($('eroeffnung').textContent), $('eroeffnung').textContent);
+    // Fortsetzen
+    neuePartie({ modus: 'bot', ich: 's', weiss: { name: BOTS[0].name, elo: 250, bot: 0 }, schwarz: { name: 'Test', elo: 800 }, gewertet: true });
+    for (let i = 0; i < 100 && P.zuege.length < 1; i++) await pause(50);
+    ok('Bot zieht als Weiß zuerst', P.zuege.length === 1 && HB.gedreht());
+    ok('Laufende Partie gesichert', !!daten.laufend && daten.laufend.zuege.length === 1);
+    zeige('profil'); ok('Profil zeigt Elo', $('p-elo').textContent === String(daten.profil.elo));
+    zeige('start'); ok('Startseite zeigt Fortsetzen', !$('h-weiter').classList.contains('versteckt'));
+    localStorage.removeItem(SPEICHER);
+  } catch (e) { ok('Selbsttest abgebrochen', false, String(e && e.stack || e).slice(0, 300)); }
+  $('pruef').textContent = aus.join(' ;; ') + $('pruef').textContent + ' ;; ENDE';
+})();
+</script>
+</body>
+</html>
