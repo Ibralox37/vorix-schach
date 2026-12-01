@@ -991,7 +991,14 @@ function zuglisteZeichnen() {
     h += '<button data-p="' + (i + 1) + '"' + (P.sicht === i + 1 ? ' class="jetzt"' : '') + '>' + (k ? '<i style="background:' + KLASSE[k][0] + '" title="' + KLASSE[k][2] + '"></i>' : '') + sanSchoen(P.san[i]) + '</button>';
   }
   const el = $('zugliste'); el.innerHTML = h || '<div style="grid-column:1/4;opacity:.5;font-weight:500;font-size:15px">Noch kein Zug.</div>';
-  const jetzt = el.querySelector('.jetzt'); if (jetzt) jetzt.scrollIntoView({ block: 'nearest' });
+  // Nur die Zugliste selbst scrollen, nie die ganze Seite. Mit scrollIntoView rutschte am Handy nach jedem Zug
+  // die ganze Seite ein Stück nach unten, weil die Liste dort unter dem Brett liegt (Fehler vom 01.12.2026).
+  const jetzt = el.querySelector('.jetzt');
+  if (jetzt) {
+    const z = jetzt.getBoundingClientRect(), l = el.getBoundingClientRect();
+    if (z.top < l.top) el.scrollTop -= l.top - z.top + 4;
+    else if (z.bottom > l.bottom) el.scrollTop += z.bottom - l.bottom + 4;
+  }
 }
 $('zugliste').addEventListener('click', e => { const k = e.target.closest('button'); if (k) geheZu(+k.dataset.p); });
 function statusZeichnen(b) {
@@ -1608,8 +1615,15 @@ if (TEST) (async function selbsttest() {
     ok('Teil-Link', /#p=/.test(teilLink(P)));
     // 1 gegen 1 mit Schäfermatt
     neuePartie({ modus: 'lokal', weiss: { name: 'Anna' }, schwarz: { name: 'Ben' }, gewertet: true, uhr: { min: 5, plus: 0 } });
+    // Fehler vom 01.12.2026: Nach jedem Zug rutschte die ganze Seite nach unten zur Zugliste (am Handy liegt sie unter dem Brett).
+    // Der Test zählt, ob beim Ziehen noch irgendwo scrollIntoView gerufen wird. So schlägt er in jeder Fenstergröße an.
+    window.scrollTo(0, 0);
+    const altesScrollen = Element.prototype.scrollIntoView; let scrollRufe = 0;
+    Element.prototype.scrollIntoView = function () { scrollRufe++; return altesScrollen.apply(this, arguments); };
     for (const z of ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6', 'Qxf7#']) zugMachen(P.brett.vonSan(z));
+    Element.prototype.scrollIntoView = altesScrollen;
     ok('1 gegen 1: Matt erkannt', P.ende && P.ende.grund === 'matt' && P.ende.sieger === 'w');
+    ok('Seite scrollt beim Ziehen nicht mit', window.scrollY === 0 && scrollRufe === 0, 'scrollY ' + Math.round(window.scrollY) + ', scrollIntoView ' + scrollRufe + ' mal, Fenster ' + innerWidth + ' x ' + innerHeight);
     ok('Freunde-Rangliste', daten.profil.freunde.Anna.elo > 800 && daten.profil.freunde.Ben.elo < 800);
     ok('Eröffnung angezeigt', /Parham/.test($('eroeffnung').textContent), $('eroeffnung').textContent);
     // Fortsetzen
