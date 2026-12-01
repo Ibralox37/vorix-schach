@@ -8,7 +8,7 @@
    Speicher (Name beginnt mit "vorix-schach-"). Fremde Speicher nie anfassen!
    ===================================================================== */
 
-const SPIEL = 'vorix-schach-spiel-1';      // bei jeder neuen Version die Zahl erhöhen
+const SPIEL = 'vorix-schach-spiel-2';      // bei jeder neuen Version die Zahl erhöhen
 const SCHRIFT = 'vorix-schach-schrift-1';
 const FIGUREN = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'].map(f => './figuren/' + f + '.svg');
 const DATEIEN = ['./', './index.html', './engine.js', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'].concat(FIGUREN);
