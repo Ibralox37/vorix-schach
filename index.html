@@ -16,7 +16,7 @@
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://ygdgqpedwdpbxlicviks.supabase.co https://fonts.googleapis.com https://fonts.gstatic.com; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,viewport-fit=cover">
 <title>VORIX SCHACH – Bots, Elo und Analyse</title>
 <meta name="description" content="VORIX SCHACH: Schach kostenlos im Browser. Acht Bots von Anfänger bis Meister, eigene Elo-Zahl, Analyse nach jeder Partie und 1 gegen 1 an einem Bildschirm.">
 <link rel="canonical" href="https://ibralox37.github.io/vorix-schach/">
@@ -55,6 +55,9 @@ body[data-thema="gruen"] { --f-hell: #ebecd0; --f-dunkel: #739552; }
 body[data-thema="nacht"] { --f-hell: #9fb2cc; --f-dunkel: #2b4470; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
+/* Kein Heranzoomen am Handy (Ibo, 30.12.2026: Doppeltippen zoomte heran, danach war alles weg). */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body, button, a, label, input, select, textarea, .bot, .karte { touch-action: manipulation; }
 body { background: var(--dunkel); color: #fff; font-family: var(--rajdhani); font-size: 18px; line-height: 1.45; overflow-x: hidden; min-height: 100vh; }
 a { color: inherit; }
 button { font-family: inherit; color: inherit; }
@@ -277,7 +280,7 @@ footer small { display: block; opacity: .6; margin-top: 6px; }
 .feld-label { display: block; font-family: var(--orbitron); font-size: 10px; letter-spacing: .2em; opacity: .7; margin: 12px 0 5px; }
 .eingabe { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(143,220,255,.25); background: rgba(3,7,13,.6); color: #fff; font: 600 17px var(--rajdhani); outline: none; }
 .eingabe:focus { border-color: var(--blau); box-shadow: 0 0 0 3px rgba(0,170,255,.2); }
-textarea.eingabe { min-height: 130px; resize: vertical; font-size: 15px; }
+textarea.eingabe { min-height: 130px; resize: vertical; font-size: 16px; } /* unter 16px zoomt das iPhone beim Antippen heran */
 .fehler-text { color: #ff9aa5; min-height: 22px; margin-top: 8px; text-align: center; font-size: 15px; }
 .konto-name { font-family: var(--orbitron); font-weight: 900; font-size: 24px; text-align: center; color: var(--blau); margin: 8px 0; word-break: break-all; }
 .klein-text { font-size: 14px; opacity: .6; text-align: center; margin-top: 12px; }
